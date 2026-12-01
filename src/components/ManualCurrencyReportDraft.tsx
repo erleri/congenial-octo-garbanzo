@@ -1,22 +1,29 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { getReportClient } from '../lib/reports/client'
 import { withConnectionDeadline } from '../lib/reports/connection-deadline'
-import type { CurrencyCode, ExchangeRateDataset } from '../types/exchangeRate'
+import type { ExchangeRateDataset } from '../types/exchangeRate'
 import { formatCellValue } from '../lib/formatters'
+import { REPORT_CURRENCIES, reportLink } from '../lib/currencyReportAccess'
+import type { CurrencyReport, ReportCurrency } from '../types/currencyReport'
+import CurrencyReportDetail from './CurrencyReportDetail'
 
-const currencies = ['BRL', 'MXN', 'COP', 'PEN', 'CLP', 'ARS'] as const
-type Currency = Extract<CurrencyCode, typeof currencies[number]>
 type Paragraph = { text: string; sources: string[] }
 type Manuscript = { title: string; summary: string; paragraphs: Paragraph[] }
 type Draft = {
   id: string
-  currency: Currency
+  currency: ReportCurrency
   base_date: string
   manuscript: Manuscript
 }
+type Preview = {
+  action: 'publish' | 'correct' | 'blocked' | 'published'
+  version: string
+  report: CurrencyReport
+  state: 'active' | 'superseded' | 'withdrawn' | null
+}
 export type ManualDraftBuffer = Manuscript & {
   owner: string
-  currency: Currency
+  currency: ReportCurrency
   date: string
   draftId: string | null
   expanded: boolean
@@ -24,11 +31,12 @@ export type ManualDraftBuffer = Manuscript & {
 
 const emptyParagraph = (): Paragraph => ({ text: '', sources: [''] })
 
-export default function ManualCurrencyReportDraft({ dataset, owner, buffer, onChange }: {
+export default function ManualCurrencyReportDraft({ dataset, owner, buffer, onChange, onPublished }: {
   dataset: ExchangeRateDataset | null
   owner: string
   buffer: ManualDraftBuffer | null
   onChange: (draft: ManualDraftBuffer) => void
+  onPublished: () => void
 }) {
   const initial: ManualDraftBuffer = {
     owner, currency: 'BRL', date: dataset?.baseDate ?? '', title: '', summary: '',
@@ -36,12 +44,17 @@ export default function ManualCurrencyReportDraft({ dataset, owner, buffer, onCh
   }
   const draft = buffer?.owner === owner ? buffer : initial
   const { currency, date, title, summary, paragraphs, draftId, expanded } = draft
-  const update = (fields: Partial<ManualDraftBuffer>) => onChange({ ...draft, ...fields })
   const [drafts, setDrafts] = useState<Draft[]>([])
-  const [preview, setPreview] = useState(false)
+  const [preview, setPreview] = useState<Preview | null>(null)
+  const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
-  const [publication, setPublication] = useState<{ currency: Currency; date: string; exists: boolean } | null>(null)
+  const update = (fields: Partial<ManualDraftBuffer>) => {
+    setPreview(null)
+    setReason('')
+    setNotice('')
+    onChange({ ...draft, ...fields })
+  }
 
   useEffect(() => {
     let current = true
@@ -57,18 +70,6 @@ export default function ManualCurrencyReportDraft({ dataset, owner, buffer, onCh
     })
     return () => { current = false }
   }, [])
-
-  useEffect(() => {
-    if (!preview || !date) return
-    let current = true
-    void withConnectionDeadline(async signal => {
-      const client = await getReportClient()
-      return client.rpc('resolve_currency_report', { p_currency: currency, p_date: date }).abortSignal(signal)
-    }, 5000).then(({ data, error }) => {
-      if (current && !error) setPublication({ currency, date, exists: !!data?.id })
-    }).catch(() => undefined)
-    return () => { current = false }
-  }, [currency, date, preview])
 
   const reference = dataset?.dailyRates.find(row => row.currency === currency
     && row.rateType === 'LOCAL_PER_USD' && row.date === date && row.value != null)
@@ -87,6 +88,7 @@ export default function ManualCurrencyReportDraft({ dataset, owner, buffer, onCh
   const save = async (event: FormEvent) => {
     event.preventDefault()
     if (busy) return
+    const showPreview = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'preview'
     const manuscript = { title: title.trim(), summary: summary.trim(), paragraphs: paragraphs.map(row => ({
       text: row.text.trim(),
       sources: [...new Set(row.sources.map(url => url.trim()).filter(Boolean))],
@@ -98,6 +100,8 @@ export default function ManualCurrencyReportDraft({ dataset, owner, buffer, onCh
     }
     setBusy(true)
     setNotice('')
+    setPreview(null)
+    setReason('')
     try {
       const { data, error } = await withConnectionDeadline(async signal => {
         const client = await getReportClient()
@@ -108,24 +112,64 @@ export default function ManualCurrencyReportDraft({ dataset, owner, buffer, onCh
       if (error || !data?.id) throw Error('manual_draft_save_failed')
       const row = { id: data.id, currency, base_date: date, manuscript }
       setDrafts(current => [row, ...current.filter(item => item.id !== row.id)].slice(0, 20))
-      update({ draftId: row.id })
-      setNotice('개인 AI 원고를 비공개 초안으로 저장했습니다.')
+      onChange({ ...draft, ...manuscript, draftId: row.id })
+      if (!showPreview) {
+        setNotice('원고를 비공개 초안으로 저장했습니다.')
+        return
+      }
+      const result = await withConnectionDeadline(async signal => {
+        const client = await getReportClient()
+        return client.rpc('preview_manual_currency_report', { p_draft_id: row.id }).abortSignal(signal)
+      }, 5000).catch(() => null)
+      if (result?.error?.code === '22023') {
+        setNotice('원고를 저장했습니다. 본문에 남은 치환 표시나 공개할 수 없는 정보가 있는지 확인해 주세요.')
+      } else if (!result || result.error || !result.data?.version) {
+        setNotice('원고를 저장했습니다. 공개 화면을 불러오지 못했으니 미리보기를 다시 실행해 주세요.')
+      } else setPreview(result.data)
     } catch {
       setNotice('저장 결과를 확인하지 못했습니다. 같은 원고를 다시 저장해도 판본이 중복되지 않습니다.')
     } finally { setBusy(false) }
   }
 
+  const publish = async () => {
+    if (busy || !draftId || !preview || !['publish', 'correct'].includes(preview.action)) return
+    setBusy(true)
+    setNotice('')
+    try {
+      const { data, error } = await withConnectionDeadline(async signal => {
+        const client = await getReportClient()
+        return client.rpc('publish_manual_currency_report', {
+          p_draft_id: draftId, p_version: preview.version, p_reason: reason.trim() || null,
+        }).abortSignal(signal)
+      }, 5000)
+      if (error || !data?.id) {
+        setPreview(null)
+        setNotice(error?.code === '55000' ? '공개본이나 기준환율이 바뀌었습니다. 미리보기에서 다시 확인해 주세요.'
+          : error?.code === '22023' ? '원고의 공개 가능 정보와 정정 사유를 확인해 주세요.'
+          : '발행 결과를 확인하지 못했습니다. 공개 화면 미리보기에서 현재 발행 상태를 다시 확인해 주세요.')
+        return
+      }
+      setPreview({ ...preview, action: 'published', state: data.state })
+      setNotice(data.state === 'active' ? '스페셜 리포트를 공식 발행했습니다.' : '이 판본의 공개 이력이 확인됐습니다.')
+      onPublished()
+    } catch {
+      setPreview(null)
+      setNotice('발행 응답을 확인하지 못했습니다. 미리보기에서 현재 발행 상태를 다시 확인해 주세요.')
+    } finally { setBusy(false) }
+  }
+
   return (
     <details className="review-operations manual-report-draft" open={expanded} onToggle={event => {
-      if (expanded !== event.currentTarget.open) update({ expanded: event.currentTarget.open })
+      if (expanded !== event.currentTarget.open) onChange({ ...draft, expanded: event.currentTarget.open })
     }}>
-      <summary>개인 AI 원고 등록</summary>
+      <summary>스페셜 리포트 발행</summary>
+      <p>완성한 원고를 붙여넣고, 독자 화면을 확인한 뒤 공식 발행하세요.</p>
       <form onSubmit={save}>
         <fieldset disabled={busy}>
           <label>저장한 초안
             <select value={draftId ?? ''} onChange={event => {
               if (event.target.value) loadDraft(event.target.value)
-              else { onChange({ ...initial, currency, expanded: true }); setNotice('') }
+              else update({ ...initial, currency, expanded: true })
             }}>
               <option value="">새 초안</option>
               {drafts.map(row => <option key={row.id} value={row.id}>{row.currency} · {row.base_date} · {row.manuscript.title}</option>)}
@@ -133,8 +177,8 @@ export default function ManualCurrencyReportDraft({ dataset, owner, buffer, onCh
           </label>
           <div className="review-toolbar">
             <label>통화
-              <select value={currency} disabled={!!draftId} onChange={event => update({ currency: event.target.value as Currency })}>
-                {currencies.map(code => <option key={code}>{code}</option>)}
+              <select value={currency} disabled={!!draftId} onChange={event => update({ currency: event.target.value as ReportCurrency })}>
+                {REPORT_CURRENCIES.map(code => <option key={code}>{code}</option>)}
               </select>
             </label>
             <label>기준일 <input required type="date" value={date} disabled={!!draftId} onChange={event => update({ date: event.target.value })} /></label>
@@ -153,21 +197,27 @@ export default function ManualCurrencyReportDraft({ dataset, owner, buffer, onCh
           ))}
           <div className="review-toolbar">
             <button type="button" disabled={paragraphs.length >= 6} onClick={() => update({ paragraphs: [...paragraphs, emptyParagraph()] })}>문단 추가</button>
-            <button type="button" aria-expanded={preview} onClick={() => setPreview(value => !value)}>미리보기</button>
-            <button type="submit" className="review-primary">비공개 초안 저장</button>
+            <button type="submit">비공개 초안 저장</button>
+            <button type="submit" value="preview" className="review-primary">공개 화면 미리보기</button>
           </div>
         </fieldset>
       </form>
       {notice && <p role="status">{notice}</p>}
-      {preview && <article className="report-review-item">
-        <p>{currency} · {date} · 개인 AI 원고</p>
-        {publication?.currency === currency && publication.date === date && publication.exists
-          && <p className="review-hold">같은 기준일의 공개본이 있습니다. 내용 변경은 기존 공개본 정정으로 검토합니다.</p>}
-        <h3>{title}</h3><p>{summary}</p>
-        {paragraphs.map((row, i) => <div key={i}><p>{row.text}</p>
-          <ul>{row.sources.filter(Boolean).map((source, index) => <li key={index}>{source}</li>)}</ul>
-        </div>)}
-      </article>}
+      {preview && <section className="report-experience design-a manual-report-preview" aria-label="공개 화면 미리보기">
+        <CurrencyReportDetail report={preview.report} onBack={() => setPreview(null)} backLabel="미리보기 닫기" preview/>
+        {preview.action === 'blocked' && <p className="review-hold">이 통화와 기준일에 일반 리포트 이력이 있어 스페셜 리포트를 발행할 수 없습니다.</p>}
+        {preview.action === 'published' && <p role="status">
+          {preview.state === 'active' ? '공식 발행 완료' : preview.state === 'withdrawn' ? '철회된 판본' : '정정으로 교체된 판본'}
+          {' · '}<a href={`?run=${encodeURIComponent(preview.report.id)}${reportLink(currency, date)}`}>공개 주소 열기 →</a>
+        </p>}
+        {['publish', 'correct'].includes(preview.action) && <div className="review-toolbar">
+          {preview.action === 'correct' && <label>정정 사유
+            <input maxLength={500} value={reason} disabled={busy} onChange={event => setReason(event.target.value)}/>
+          </label>}
+          <button type="button" className="review-primary" disabled={busy || (preview.action === 'correct' && !reason.trim())}
+            onClick={() => void publish()}>{preview.action === 'correct' ? '스페셜 리포트 정정 발행' : '스페셜 리포트 공식 발행'}</button>
+        </div>}
+      </section>}
     </details>
   )
 }

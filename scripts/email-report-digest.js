@@ -6,7 +6,7 @@ const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '
 
 export function emailPublicationReason(reason) {
   if (reason == null) return ''
-  const labels = { periodic: '정기 점검', bootstrap: '첫 정기 점검', event: '주요 이슈', correction: '정정', movement: '환율 변동' }
+  const labels = { periodic: '정기 점검', bootstrap: '첫 정기 점검', event: '주요 이슈', correction: '정정', movement: '환율 변동', special: '스페셜 리포트' }
   if (labels[reason.kind]) return labels[reason.kind]
   // LOCAL_PER_USD rises when the local currency weakens. Never infer the
   // publication trigger from the headline or the daily FX card.

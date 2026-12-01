@@ -61,6 +61,7 @@ export function assertEmailFrame(frame) {
 }
 export function publicationReasonForEmail(report) {
   if(report.revisionKind==='correction') return {kind:'correction'}
+  if(report.reportKind==='special') return {kind:'special'}
   const c=report.cadence
   if(c && c.currency===report.currency && Array.isArray(c.triggers)) {
     if(c.triggers.includes('cumulative') && Number.isFinite(c.cumulativePct) && Number.isFinite(c.thresholdPct)

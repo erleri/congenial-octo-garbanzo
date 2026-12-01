@@ -19,7 +19,7 @@ function savedHistoryPosition(hash:string){const p=history.state?.reportHistoryP
   return p?.hash===hash&&Number.isInteger(p.pages)&&p.pages>=1&&p.pages<=12&&Number.isFinite(p.scroll)&&p.scroll>=0&&Number.isFinite(p.at)?p:positions.get(hash)}
 type Go = (hash:string, fromHistory?:string) => void
 function typeLabel(item:CurrencyReportSummary) {
-  return [item.testOnly?'합성 연결 시험':item.historicalReview?'과거 사례':null,item.reportKind==='periodic'?'정기 점검':item.reportKind==='movement'?'변동 분석':'리포트',item.revisionKind==='correction'?'정정':null].filter(Boolean).join(' · ')
+  return [item.testOnly?'합성 연결 시험':item.historicalReview?'과거 사례':null,item.reportKind==='special'?'스페셜 리포트':item.reportKind==='periodic'?'정기 점검':item.reportKind==='movement'?'변동 분석':'리포트',item.revisionKind==='correction'?'정정':null].filter(Boolean).join(' · ')
 }
 function CacheNotice({cached,checkedAt}:{cached:boolean;checkedAt?:number}) {
   return cached?<p className="local-notice" role="status">캐시 자료 · 원래 기준일 유지 · 마지막 게시 상태 확인 {checkedAt?new Date(checkedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'미확인'} · 현재 정정 여부 미확인</p>:null

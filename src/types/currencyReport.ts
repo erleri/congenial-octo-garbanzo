@@ -74,12 +74,12 @@ export interface CurrencyReport {
   schemaVersion: 'currency-report/1'
   currency: ReportCurrency
   baseDate: string
-  observedDate: string
+  observedDate: string | null
   observationAt?: string
   marketData?: { fetchedAt: string | null; source: 'API' | 'JSON' | 'EXCEL' | 'UNKNOWN'; rateType: 'LOCAL_PER_USD' }
   assemblyVersion?: 'currency-assembly/1'
   publishedAt: string | null
-  generationMode: 'editorial_fixture' | 'ai_enhanced'
+  generationMode: 'editorial_fixture' | 'ai_enhanced' | 'manual_special'
   status: 'sample' | 'draft' | 'pending_review' | 'approved' | 'rejected'
   content: CurrencyReportContent
   facts: { id: string; value: number; label: string }[]
@@ -92,7 +92,7 @@ export type CurrencyReportSummary = Pick<CurrencyReport, 'id' | 'currency' | 'ba
   title: string; summary: string; publishedAt?: string | null
   // Only an explicit public correction classification may produce this label.
   revisionKind?: 'correction'
-  reportKind?: 'movement' | 'periodic'
+  reportKind?: 'movement' | 'periodic' | 'special'
   stateVersion?: number
 }
 export interface ReportPeriod { year?: number; month?: number }

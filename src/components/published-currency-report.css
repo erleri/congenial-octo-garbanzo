@@ -31,3 +31,7 @@
 .published-currency-reports .brief-list-actions .brief-list-read { color:#183853; font-weight:750; }
 .published-currency-reports .brief-list-actions .brief-list-history { color:#526478; margin-left:auto; }
 .published-currency-reports .brief-list-actions a:hover { text-decoration:underline; }
+.special-manuscript { white-space: pre-wrap; overflow-wrap: anywhere; }
+.special-report-content { display: grid; gap: 12px; }
+.manual-report-preview { min-width: 0; }
+.currency-paper .evidence-body a { overflow-wrap: anywhere; }
