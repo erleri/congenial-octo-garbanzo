@@ -23,6 +23,7 @@ import {acquireRuntimeResearch} from './runtime-supply.js'
 import {withOfficialInputCache} from './official-input-cache.js'
 import {acquireOfficialBackground} from './runtime-official-supply.js'
 import {recoverOperatingCalls} from './operating-recovery.js'
+import {runSavedReview} from './saved-review.js'
 
 export function automaticReferenceCalendars(dataset,asOf) {
  // Share the dashboard's stored selection, carry-forward provenance and age
@@ -34,9 +35,11 @@ export function automaticReferenceCalendars(dataset,asOf) {
    :{status:'unverified',reason:state.status==='late'?'dashboard_reference_update_due':'dashboard_reference_invalid',referenceState:state}]
  }))
 }
-export async function operatingEntry({action='inspect',input,requireReady=false,env=process.env,workspace=process.cwd(),store,
+export async function operatingEntry({action='inspect',input,runId,requireReady=false,env=process.env,workspace=process.cwd(),store,
  asOf=new Date().toISOString(),fetchImpl=fetch,transport,acquire}={}) {
- if(!['inspect','draft-policy','draft-trial','draft-recurring','configure-policy','plan','verify-storage','execute','reconcile'].includes(action))throw Error('operating_action_required')
+ const savedReview=['plan-saved-review','execute-saved-review'].includes(action)
+ if(!savedReview&&!['inspect','draft-policy','draft-trial','draft-recurring','configure-policy','plan','verify-storage','execute','reconcile'].includes(action))throw Error('operating_action_required')
+ if(savedReview&&(input||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(runId??'')))throw Error('saved_review_run_required')
  if(requireReady&&action!=='plan')throw Error('reference_readiness_is_plan_only')
  const root=await fs.realpath(workspace),privateRoot=path.join(root,'.local-reports/private')
  const readPrivate=async file=>{
@@ -129,6 +132,15 @@ export async function operatingEntry({action='inspect',input,requireReady=false,
    return {...verified,checkedAt,metadataHash}
   }catch(error){error.endpointMetadata={checkedAt,metadataHash};throw error}
  }
+ if(savedReview){
+  const execute=action==='execute-saved-review'
+  if(execute&&!transport&&!env.OPENROUTER_API_KEY)throw Error('operating_model_key_missing')
+  const apiKey=env.OPENROUTER_API_KEY
+  return runSavedReview({id:runId,execute,store,env,asOf,sourcePlan,sourceRegister,processingRules,
+   preflight:(body,profile)=>checkWriter(profile,body),
+   send:transport??(args=>callOpenRouterStream({...args,apiKey,fetchImpl,timeoutMs:120000,maxBytes:250000})),
+   reconcile:args=>reconcileGenerationCost({...args,apiKey,fetchImpl})})
+ }
  let adapters={preflightSource:request=>metadata(request.body),preflightWriter:(body,profile)=>checkWriter(profile,body),
   preflightWriterProfile:profile=>checkWriter(profile)}
  if(action==='execute'){
@@ -151,8 +163,8 @@ export async function operatingEntry({action='inspect',input,requireReady=false,
  return requireReady?{...result,referenceReadiness:referenceReadiness(result)}:result
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){
- const {values}=parseArgs({options:{action:{type:'string',default:'inspect'},input:{type:'string'},'require-ready':{type:'boolean',default:false}},strict:true})
- operatingEntry({action:values.action,input:values.input,requireReady:values['require-ready']}).then(async result=>{
+ const {values}=parseArgs({options:{action:{type:'string',default:'inspect'},input:{type:'string'},'run-id':{type:'string'},'require-ready':{type:'boolean',default:false}},strict:true})
+ operatingEntry({action:values.action,input:values.input,runId:values['run-id'],requireReady:values['require-ready']}).then(async result=>{
   const outcome=operatingResultState(result)
   console.log(JSON.stringify({...result,operatingOutcome:outcome}))
   if(process.env.GITHUB_STEP_SUMMARY)await fs.appendFile(process.env.GITHUB_STEP_SUMMARY,

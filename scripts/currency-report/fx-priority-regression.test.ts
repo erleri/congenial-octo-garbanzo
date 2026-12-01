@@ -103,3 +103,19 @@ it('uses lossless review references and a price-derived ceiling, and stops overs
   expect(send).not.toHaveBeenCalled();expect(preflight).not.toHaveBeenCalled();expect(store.jobs).toEqual([])
  }
 })
+it('fits the extended limit only on the final report review profile',()=>{
+ const large={messages:[{role:'system',content:'Review'},{role:'user',content:JSON.stringify({data:'X'.repeat(70000)})}],
+  response_format:{type:'json_schema',json_schema:{name:'currency_runtime_review',strict:true,
+   schema:{type:'object',properties:{pass:{type:'boolean'}},required:['pass'],additionalProperties:false}}}}
+ const legacy=applyReviewWriterPolicy(large,'sol')
+ const final=applyReviewWriterPolicy(large,'sol',.30)
+ expect(legacy.status).toBe('request_budget_hold')
+ expect(final.status).toBe('prepared_not_called')
+ expect(final.maximumUsd).toBeGreaterThan(.25)
+ expect(final.maximumUsd).toBeLessThanOrEqual(.30)
+ expect(final.profile).toMatchObject({perCallUsd:.30,inputTokens:87232,outputTokens:8192})
+ expect(final.body).toEqual(legacy.body)
+ const source=structuredClone(large)
+ source.response_format.json_schema.name='original_source_compare'
+ expect(()=>applyReviewWriterPolicy(source,'sol',.30)).toThrow('final_review_profile_required')
+})

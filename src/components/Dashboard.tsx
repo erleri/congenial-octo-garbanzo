@@ -1,3 +1,4 @@
+import MarketQuoteLink from './MarketQuoteLink'
 import {
   CartesianGrid,
   Line,
@@ -745,6 +746,7 @@ function Dashboard({ data, businessPlan, renderReportLink }: DashboardProps) {
             <div className="kpi-today-box">
               <span>기준일 환율 · {baseDateShort}</span>
               <strong>{formatCellValue(kpi.todayValue, kpi.todayStatus, kpi.currency)}</strong>
+              <MarketQuoteLink currency={kpi.currency} />
             </div>
             <div className="gauge-container">
               <div className="gauge-title">52주 범위 · 기준일 위치</div>

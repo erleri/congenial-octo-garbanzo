@@ -18,3 +18,7 @@ export function decodeReviewInput(encoded) {
    Object.fromEntries(Object.entries(v).map(([k,x])=>[k,decode(x)])):v
  return decode(encoded.input)
 }
+
+export function reviewRows(rows, columns) {
+ return {columns,rows:rows.map(row=>columns.map(column=>row[column]))}
+}

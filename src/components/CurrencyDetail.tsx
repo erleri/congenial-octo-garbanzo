@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
+import MarketQuoteLink from './MarketQuoteLink'
 import {
   CartesianGrid,
   Line,
@@ -321,7 +322,10 @@ function CurrencyDetail({
       ) : null}
 
       <div className="chart-card">
-        <h3>{currency}/USD <span className="chart-heading-note">일별 환율 · 월평균 점선</span></h3>
+        <div className="daily-chart-heading">
+          <h3>{currency}/USD <span className="chart-heading-note">일별 환율 · 월평균 점선</span></h3>
+          <MarketQuoteLink currency={currency} />
+        </div>
         <ResponsiveContainer width="100%" height={320}>
           <LineChart data={dailySeries} margin={{ top: 8, right: 12, bottom: 2, left: 0 }}>
             <CartesianGrid strokeDasharray="2 4" vertical={false} stroke={DETAIL_GRID_STROKE} />

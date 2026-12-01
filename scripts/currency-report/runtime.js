@@ -3,7 +3,7 @@
 import {inspectFxPriority,fxMaterialHolds,FX_REPORT_PRIORITY_INSTRUCTIONS} from './fx-report-priority.js'
 import {hanaComparison} from '../../src/lib/hana-comparison.js'
 import {reportPurpose,eventBaseline,latestExplanation,assessEventChange} from './event-materiality.js'
-import {encodeReviewInput} from './review-transport.js'
+import {encodeReviewInput,reviewRows} from './review-transport.js'
 import {COMPACT_REVIEW_VERSION,compactReviewContract,decodeCompactReview} from './compact-review.js'
 import {withoutOptionalBackground} from './runtime-material-selection.js'
 import {selectRuntimeAttempt,terminalRateLimit} from './runtime-retry.js'
@@ -13,6 +13,7 @@ import {assertRuntimeDocumentCapacity} from './runtime-document.js'
 import {RUNTIME_ASSEMBLY_VERSION,DEFAULT_RUNTIME_REVIEWER} from './runtime-assembly.js'
 import {applySharedClaimTyping} from './shared-claim-typing.js'
 import {randomUUID} from 'node:crypto'
+import {isDeepStrictEqual} from 'node:util'
 import Ajv from 'ajv'
 import {fingerprint} from './research-harness.js'
 import {officialMaterialEditions} from './operating-source-cache.js'
@@ -20,14 +21,15 @@ import {buildSharedDashboardPriceSnapshot,REPORT_CURRENCIES,SHARED_REPORT_RULE_V
 import {evaluatePublicationCadence,koreaDate} from './publication-cadence.js'
 import {prepareSharedWriter,assertSharedWriterPlan,compileSharedWriterOutput} from './shared-writer.js'
 import {composeDraft,draftSchemaForPacket} from './openrouter.js'
-import {applyReviewWriterPolicy,assertWriterPolicy,writerReservation,writerProfile} from './writer-policy.js'
+import {applyReviewWriterPolicy,assertWriterPolicy,writerReservation,writerProfile,BASE_CALL_USD} from './writer-policy.js'
 import {decodeGenerationOutput,assertGenerationWireRequest} from './generation-wire.js'
 import {claimReviewContract,assessClaimReview,prepareClaimReview} from './claim-review.js'
 import {projectPublicReport} from './storage.js'
 import {endpointError,writerEndpointFailure} from './endpoint-metadata.js'
 
 export const RUNTIME_VERSION='currency-report-runtime/1'
-const REVIEW_COVERAGE_GUIDE_VERSION='coverage-targets/2'
+const REVIEW_COVERAGE_GUIDE_VERSION='coverage-targets/3'
+const PER_CLAIM_ANCHOR_GUIDES=new Set(['coverage-targets/2',REVIEW_COVERAGE_GUIDE_VERSION])
  const supportIssueCodes=new Set(['invalid_original_anchor','original_support_missing','subclaim_support_missing',
  'subclaim_coverage_missing','subclaim_support_overstated','relation_original_support_missing',
  'unknown_mechanism_application','mechanism_conditions_missing'])
@@ -62,7 +64,7 @@ function assertPeriodicPlan(plan) {
  if(plan.requestHash!==fingerprint(plan.body)||!plan.packet.periodicCheck)throw Error('periodic_runtime_plan_changed')
 }
 export function prepareRuntimeTask({dataset,currency,asOf,publications=[],calendar,handoff,periodicInput,
- writer='sol',reviewer:approvedReviewer,eventCandidateIds=[],correctionReportIds=[],previousChecks=[],openCase=null,claimTypingReview,eventDecisions=[],legacyFrozenPolicy=false}) {
+ writer='sol',reviewer:approvedReviewer,finalReviewUsd=BASE_CALL_USD,eventCandidateIds=[],correctionReportIds=[],previousChecks=[],openCase=null,claimTypingReview,eventDecisions=[],legacyFrozenPolicy=false}) {
  const snapshot=buildSharedDashboardPriceSnapshot({dataset,currency,asOf,calendar})
  const cadence=evaluatePublicationCadence({snapshot,asOf,publications,calendar,eventCandidateIds,correctionReportIds,previousChecks,openCase})
  if(cadence.status!=='research_candidate')return {version:RUNTIME_VERSION,status:'held',reason:cadence.status,cadence,modelCalls:0}
@@ -85,13 +87,16 @@ export function prepareRuntimeTask({dataset,currency,asOf,publications=[],calend
   if(purpose==='policy'&&!legacyFrozenPolicy&&!previous)return {version:RUNTIME_VERSION,status:'held',reason:'event_evidence_wait',cadence,modelCalls:0}
   const writerPurpose=purpose==='initial'?'initial_check':purpose==='periodic'?'periodic_check':purpose==='policy'?'context_update':'market'
   plan=prepareSharedWriter({handoff,writer,claimTypingReview,purpose:writerPurpose,previous})
-  const reviewCapacity=plan.status==='prepared_not_called'?preflightRuntimeReview({plan,writer,reviewer,purpose,reviewTransportVersion:COMPACT_REVIEW_VERSION,
+  const reviewCapacity=plan.status==='prepared_not_called'?preflightRuntimeReview({plan,writer,reviewer,purpose,finalReviewUsd,reviewTransportVersion:COMPACT_REVIEW_VERSION,
    reviewCoverageGuideVersion:REVIEW_COVERAGE_GUIDE_VERSION},{capacity:true}):null
   if(plan.status==='request_budget_hold'||reviewCapacity?.reason==='runtime_review_budget_hold'){
    const smaller=withoutOptionalBackground(applySharedClaimTyping(handoff,claimTypingReview))
    if(smaller)plan=prepareSharedWriter({handoff:smaller,writer,purpose:writerPurpose,previous})
   }
   if(plan.status!=='prepared_not_called')return {version:RUNTIME_VERSION,status:'held',reason:'evidence_or_writer_hold',holds:plan.holds??[],cadence,modelCalls:0}
+  const finalCapacity=preflightRuntimeReview({plan,writer,reviewer,purpose,finalReviewUsd,reviewTransportVersion:COMPACT_REVIEW_VERSION,
+   reviewCoverageGuideVersion:REVIEW_COVERAGE_GUIDE_VERSION},{capacity:true})
+  if(finalCapacity.status==='hold')return {version:RUNTIME_VERSION,status:'held',reason:finalCapacity.reason,cadence,modelCalls:0}
   if(purpose==='policy'&&!legacyFrozenPolicy){
    const result=assessEventChange(eventBaseline(anchor),eventDecisions,plan.packet.evidence)
    if(result.status!=='material_change')return {version:RUNTIME_VERSION,status:'held',reason:result.status,cadence,modelCalls:0}
@@ -106,6 +111,7 @@ export function prepareRuntimeTask({dataset,currency,asOf,publications=[],calend
     .map(r=>({...r.officialStatistic,value:r.officialStatistic.fact.value,period:r.referencePeriod,scope:r.scope,publishedAt:r.publishedAt})))],
   checkedOnKst:koreaDate(asOf),snapshot,calendar:structuredClone(calendar),cadence,assemblyVersion:RUNTIME_ASSEMBLY_VERSION,
   historyBinding:fingerprint(publications),writer,reviewer,plan,publicationApproved:false,
+  ...(finalReviewUsd>BASE_CALL_USD?{finalReviewUsd}:{}),
   ...(writer!=='sol'?{executionProfile:fingerprint(plan.writerProfile)}:{}),
   publicUseProofs:[...new Map(Object.values(handoff?.materialConnection?.sections??{}).flat()
    .filter(r=>r.sourceUseProof&&plan.packet.evidence.some(e=>e.id===r.evidenceId)).map(r=>[r.evidenceId,r.sourceUseProof])).values()],
@@ -145,16 +151,21 @@ export function preflightRuntimeReview(task,{capacity=false}={}) {
  // generated review remains bounded separately; never truncate its sources.
  let content={title:'환율 검토 입력 크기 확인',summary:'비용을 지출하지 않는 검토 입력 사전 점검입니다.',change:'',drivers:[],implications:[],watch:[]}
  if(capacity){
-  // A size-only envelope from the actual prose schema, not a synthetic market
+ // A size-only envelope from the actual prose schema, not a synthetic market
   // report or a semantic approval. Distinct strings avoid optimistic dictionary
   // savings. Actual completed requests are still checked before dispatch.
   const schema=draftSchemaForPacket(task.plan.packet,true,true,true).properties
   let seed=0
-  const fill=n=>{const start=seed++*500;return Array.from({length:n},(_,i)=>String.fromCodePoint(0xac00+(start+i)%11172)).join('')}
-  content={title:fill(schema.title.maxLength),summary:fill(schema.summary.maxLength),change:'',drivers:[],implications:[],watch:[]}
+  const fill=(n,sentences=1)=>{
+   const start=seed++*500
+   const width=Math.ceil(n/sentences)
+   return Array.from({length:n},(_,i)=>sentences>1&&i%width===width-2?'.':
+    sentences>1&&i%width===width-1?' ':String.fromCodePoint(0xac00+(start+i)%11172)).join('')
+  }
+  content={title:fill(schema.title.maxLength),summary:fill(schema.summary.maxLength,2),change:'',drivers:[],implications:[],watch:[]}
   for(const section of ['drivers','implications','watch']){
    const count=task.plan.outputContract.sections[section]?.max??0
-   content[section]=Array.from({length:count},()=>({title:fill(70),text:fill(section==='implications'?180:420),kind:'interpretation',evidenceIds:task.plan.packet.evidence.slice(0,4).map(e=>e.id)}))
+   content[section]=Array.from({length:count},()=>({title:fill(70),text:fill(section==='implications'?180:420,2),kind:'interpretation',evidenceIds:task.plan.packet.evidence.slice(0,4).map(e=>e.id)}))
   }
  }
  try {
@@ -177,13 +188,13 @@ export function prepareRuntimeReview(task,compiled) {
    properties:{cause:score,change:score,business:score,readability:score,evidence:score}},criticalErrors:{type:'integer',minimum:0,maximum:100}}}
  const messages=contract.messages.map(m=>({...m}))
  const input=JSON.parse(messages[1].content)
- if(['coverage-targets/1',REVIEW_COVERAGE_GUIDE_VERSION].includes(task.reviewCoverageGuideVersion)){
+ if(task.reviewCoverageGuideVersion==='coverage-targets/1'||PER_CLAIM_ANCHOR_GUIDES.has(task.reviewCoverageGuideVersion)){
   input.eligibleCoverageTargets=Object.fromEntries((compiled.claimReview.writingCoverageRequirements??[]).map(r=>[r.id,
    compiled.claimReview.sharedClaimLinks?.filter(l=>l.materialClaimIds?.some(id=>r.materialClaimIds?.includes(id))).map(l=>l.target)??[]]))
   messages[0].content+='\nwritingCoverage.targets는 해당 항목의 eligibleCoverageTargets에 있는 위치만 고른다. 같은 출처라도 다른 주장 ID만 연결된 위치를 넣지 않는다. 실제로 사용한 위치만 선택하며 빈틈을 메우려고 연결을 만들지 않는다.'
  }
  // Old frozen tasks must reconstruct the same reviewer wire and request hash.
- if(compact&&task.reviewCoverageGuideVersion===REVIEW_COVERAGE_GUIDE_VERSION){
+ if(compact&&PER_CLAIM_ANCHOR_GUIDES.has(task.reviewCoverageGuideVersion)){
   // Every input claim has the same unverified status; omit the repeated defaults.
   for(const claim of input.claims){
    delete claim.referenceStatus
@@ -192,7 +203,15 @@ export function prepareRuntimeReview(task,compiled) {
   }
   messages[0].content+='\n모든 입력 주장은 미확인이다. 제목·요약·본문의 supported/limited 문장과 세부 주장 각각에 eligibleAnchorRefs에서 직접 지지하는 ref 또는 조건에 맞는 승인 원리 ID를 붙인다. 판단 근거가 없으면 세부 주장은 unverified, 문장은 unverified/keep/verification_gap이다.'
  }
- messages[1].content=JSON.stringify(encodeReviewInput(compact?{...input,anchorTable:contract.transport.anchors}:input))
+ const compactIdentity=compact&&task.reviewCoverageGuideVersion===REVIEW_COVERAGE_GUIDE_VERSION
+ let anchorTable=contract.transport?.anchors
+ if(compactIdentity){
+  for(const source of input.sources)if(source.sourceContext)delete source.sourceContext.passageHash
+  input.claims=reviewRows(input.claims,['id','target','quote','owner','kind','factIds','evidenceIds','eligibleAnchorRefs'])
+  anchorTable=reviewRows(anchorTable,['ref','evidenceId','passageId','quote'])
+  messages[0].content+='\nclaims와 anchorTable의 각 rows 배열 값은 columns의 같은 순서에 있는 필드에 대응한다.'
+ }
+ messages[1].content=JSON.stringify(encodeReviewInput(compact?{...input,anchorTable}:input))
  messages[0].content+=compact?'\n입력의 review-text-dictionary/1에서 {textRef:tN}은 strings[tN]의 정확한 문자열이다. 키 이름과 모든 문장·근거·조건은 유지한다.\n'+contract.instructions
   :'\n입력의 review-text-dictionary/1에서 input 안 {textRef:tN}은 strings[tN]의 정확한 문자열이다. 참조를 풀어 모든 문장·근거·조건을 대조하고 anchors.quote는 원래 문자열로 반환한다.'
  messages[0].content+='\n'+FX_REPORT_PRIORITY_INSTRUCTIONS+'\n검토자 신원은 서버가 실행 기록으로 붙인다. review에 reviewer 필드를 만들지 않는다.'
@@ -201,7 +220,7 @@ export function prepareRuntimeReview(task,compiled) {
  if(task.purpose==='initial')messages[0].content+='\n첫 환율 점검이다. cause 점수는 해당 통화의 움직임과 시장 해설을 이해할 수 있는지 평가한다. 소비·정책 소개만 있으면 미달이다. 없는 전회 비교나 새로운 원인을 발명하도록 요구하지 않는다. shared_initial_baseline을 별도로 검토한다.'
  if(task.purpose==='policy')messages[0].content+='\n설명 업데이트 후보다. 새 사건이 기존 보고서보다 새롭고 독자에게 유용한 설명을 주는지 검토한다. 이후 뉴스를 이전 기준환율 변화의 원인으로 소급하거나 일반 배경을 당일 시장 반응으로 쓰면 필수 교정이다.'
  const selected=applyReviewWriterPolicy({messages,
-  response_format:{type:'json_schema',json_schema:{name:'currency_runtime_review',strict:true,schema}}},task.reviewer??task.writer)
+  response_format:{type:'json_schema',json_schema:{name:'currency_runtime_review',strict:true,schema}}},task.reviewer??task.writer,task.finalReviewUsd)
  if(selected.status!=='prepared_not_called')throw Error('runtime_review_budget_hold')
  return {...selected,...(compact?{reviewTransport:contract.transport}:{})}
 }
@@ -235,13 +254,35 @@ function candidate(task,compiled,now,writerJobId) {
    [...new Set([e.summary,e.sourceCredit?.attribution,e.sourceCredit?.transformation].filter(v=>typeof v==='string'&&v.trim()))].join(' ')})),
   schemaVersion:'currency-report/1',status:'draft',publishedAt:null,generationMode:'ai_enhanced',purpose:['periodic','initial'].includes(task.purpose)?'periodic_check':task.purpose==='policy'?'economic_update':'fx_explanation',content:compiled.candidate})
 }
+export function prepareSavedRuntimeReview(run,writer,finalReviewUsd=BASE_CALL_USD) {
+ const task=writer?.context?.task
+ if(run?.status!=='pending_review'||run.validation?.contentReview!=='unverified'||
+  run.cost?.reviewReason!=='runtime_review_budget_hold'||writer?.state!=='finished'||
+  writer.run_id!==run.id||writer.stage!=='writer'||writer.cost_state!=='confirmed'||
+  !Number.isSafeInteger(writer.actual_nano)||writer.actual_nano<0||writer.actual_nano>writer.reserved_nano||
+  !writer.response?.valid||run.candidate?.testOnly||run.candidate?.historicalReview||
+  !task||task.currency!==run.currency||task.baseDate!==run.base_date)throw Error('saved_review_not_eligible')
+ assertSealed(task)
+ assertSharedWriterPlan(task.plan)
+ if(writer.request_hash!==fingerprint(task.plan.body))throw Error('saved_writer_request_changed')
+ const model=writer.response.actualModel
+ if(model!==task.plan.body.model&&!model?.startsWith(task.plan.body.model+'-20'))throw Error('saved_writer_model_changed')
+ const compiled=compile(task,writer.response)
+ const restored=JSON.parse(JSON.stringify(candidate(task,compiled,run.created_at,writer.id)))
+ if(!structurallyValid(compiled)||!isDeepStrictEqual({...restored,id:run.candidate.id},run.candidate))
+  throw Error('saved_manuscript_changed')
+ const reviewTask={...task,finalReviewUsd,reviewTransportVersion:COMPACT_REVIEW_VERSION,reviewCoverageGuideVersion:REVIEW_COVERAGE_GUIDE_VERSION}
+ return {task,compiled,selected:prepareRuntimeReview(reviewTask,compiled)}
+}
 // Store and transport are injected. A test transport never opens a connection.
 // Concrete CLI uses the existing one-POST stream transport and service RPCs.
-export async function runCurrencyRuntime({task,dataset,asOf,publications,env,store,preflight,preflightWriterProfile,send,reconcile=async()=>({costUsd:null}),testOnly=false}) {
+export async function runCurrencyRuntime({task,dataset,asOf,publications,env,store,preflight,preflightWriterProfile,send,reconcile=async()=>({costUsd:null}),testOnly=false,savedReview}) {
  const mode=runtimeMode(env)
  if(mode!=='currency')return {status:mode,modelCalls:0,publicationApproved:false}
  if(testOnly&&store.environment!=='local')throw Error('isolated_runtime_fixture_required')
- assertRuntimeTask(task,{dataset,asOf,publications})
+ const saved=savedReview?prepareSavedRuntimeReview(savedReview.run,savedReview.writer,savedReview.finalReviewUsd):null
+ if(saved)task=saved.task
+ else assertRuntimeTask(task,{dataset,asOf,publications})
  const notes=task.plan.packet.evidence.flatMap(e=>e.sharedNotes?.claims??[])
  const fxHolds=fxMaterialHolds(Object.fromEntries(['market_observation','attributed_fx_explanation'].map(role=>[role,notes.filter(n=>n.role===role)])))
  if(fxHolds.length)return {status:'fx_material_hold',holds:fxHolds,modelCalls:0,publicationApproved:false}
@@ -253,8 +294,9 @@ export async function runCurrencyRuntime({task,dataset,asOf,publications,env,sto
   if(!config.enabled||config.writer!==task.writer||stage==='reviewer'&&!config.review_enabled)return {status:'runtime_disabled'}
   const hash=fingerprint(selected.body)
   const baseTaskKey=stage==='writer'?(fixtureKey??task.taskKey):fingerprint({parentId,stage})
-  const attempt=await selectRuntimeAttempt({store,taskKey:baseTaskKey,requestHash:hash,
-   enabled:!testOnly&&env.FX_REPORT_RETRY_TRANSIENT==='bounded'})
+  const attempt=saved?{taskKey:baseTaskKey,prior:await store.job(baseTaskKey),retry:{}}:
+   await selectRuntimeAttempt({store,taskKey:baseTaskKey,requestHash:hash,
+    enabled:!testOnly&&env.FX_REPORT_RETRY_TRANSIENT==='bounded'})
   if(attempt.hold)return {status:attempt.hold}
   const taskKey=attempt.taskKey
   let prior=attempt.prior
@@ -279,8 +321,11 @@ export async function runCurrencyRuntime({task,dataset,asOf,publications,env,sto
   // No provider metadata is required to finalize exact, already paid responses.
   // Current control, input binding, cost and model checks still precede reuse.
   const profile=selected.profile??selected.writerProfile
+  const extendedReview=stage==='reviewer'&&profile.perCallUsd>BASE_CALL_USD
+  if(extendedReview&&runtimeNano(selected.maximumUsd)>(config.final_review_limit_nano??config.per_call_limit_nano??250000000))
+   return {status:'review_output_hold',reason:'runtime_review_budget_hold'}
   if(stage==='writer'&&preflightWriterProfile){
-   const reviewer=writerProfile(task.reviewer??task.writer)
+   const reviewer=writerProfile(task.reviewer??task.writer,undefined,task.finalReviewUsd)
    try{await preflightWriterProfile(reviewer)}catch(error){
     const {reason,diagnostic}=writerEndpointFailure(error,reviewer,'reviewer')
     return {status:'runtime_endpoint_preflight_wait',reason,endpointDiagnostic:diagnostic,waitingStage:'reviewer'}
@@ -296,7 +341,9 @@ export async function runCurrencyRuntime({task,dataset,asOf,publications,env,sto
   }
   const reservation=await store.reserve({taskKey,currency:task.currency,baseDate:task.baseDate,stage,
    parentId,requestHash:hash,reservedNano:runtimeNano(selected.maximumUsd),revision:config.revision,
-   context:assertRuntimeDocumentCapacity({writer:task.writer,model:selected.body.model,provider:selected.body.provider.only[0],ruleVersion:SHARED_REPORT_RULE_VERSION,packet:task.plan.packet,task,request:selected.body,...attempt.retry,...(testOnly?{testOnly:true}:{})},'context')})
+   context:assertRuntimeDocumentCapacity({writer:task.writer,model:selected.body.model,provider:selected.body.provider.only[0],
+    ...(extendedReview?{requestStage:'final_report_review'}:{}),ruleVersion:SHARED_REPORT_RULE_VERSION,packet:task.plan.packet,
+    task,request:selected.body,...attempt.retry,...(testOnly?{testOnly:true}:{})},'context')})
   if(!reservation.reserved)return {status:reservation.reason}
   if(runtimeMode(env)!=='currency'||!await store.begin(reservation.id,hash))return {status:'runtime_stopped_before_call'}
   let response,lastId=null
@@ -317,22 +364,23 @@ export async function runCurrencyRuntime({task,dataset,asOf,publications,env,sto
    ?attempt.retry.retryAttempt===1?'recovery_retry_exhausted':'recovery_retry_wait':!response.valid||!correctModel?'output_hold':'received'}
   return result
  }
- const readiness=preflightRuntimeReview(task)
- if(readiness.status==='hold')return {status:'review_input_preflight_hold',reason:readiness.reason,modelCalls:0,publicationApproved:false}
- const writing=await perform('writer',task.plan)
+ const readiness=saved?null:preflightRuntimeReview(task)
+ if(readiness?.status==='hold')return {status:'review_input_preflight_hold',reason:readiness.reason,modelCalls:0,publicationApproved:false}
+ const writing=saved?{id:savedReview.writer.id,status:'received',response:{...savedReview.writer.response,
+  costUsd:savedReview.writer.actual_nano/1e9}}:await perform('writer',task.plan)
  if(writing.status!=='received')return {...writing,response:undefined,modelCalls:calls,publicationApproved:false}
  let compiled
- try{compiled=compile(task,writing.response)}catch{await store.finish(writing.id,null,null,null);return {status:'output_hold',modelCalls:calls,publicationApproved:false}}
+ try{compiled=saved?.compiled??compile(task,writing.response)}catch{await store.finish(writing.id,null,null,null);return {status:'output_hold',modelCalls:calls,publicationApproved:false}}
  if(!structurallyValid(compiled)){
   await store.finish(writing.id,null,null,null)
   const qualityIssues=compiled.validation?.qualityIssues?.slice(0,8)
   return {status:'structure_hold',modelCalls:calls,publicationApproved:false,...(qualityIssues?.length?{qualityIssues}:{})}
  }
- const report={...candidate({...task,taskKey:writing.candidateTaskKey??task.taskKey},compiled,asOf,writing.id),...(testOnly?{testOnly:true}:{})}
+ const report=saved?savedReview.run.candidate:{...candidate({...task,taskKey:writing.candidateTaskKey??task.taskKey},compiled,asOf,writing.id),...(testOnly?{testOnly:true}:{})}
  let validation={structureValid:true,contentReview:'unverified',criticalErrors:null,qualityAverage:null,evidenceScore:null,publicationApproved:false}
  let reviewing={status:'review_not_run'},reviewBody=null,qualityIssues
  try {
-  const selected=prepareRuntimeReview(task,compiled)
+  const selected=saved?.selected??prepareRuntimeReview(task,compiled)
   reviewing=await perform('reviewer',selected,writing.id)
   if(reviewing.status==='received') {
    const decoded=JSON.parse(reviewing.response.payload.choices[0].message.content)
@@ -357,6 +405,8 @@ export async function runCurrencyRuntime({task,dataset,asOf,publications,env,sto
  // Unknown accounting is not a completed manuscript verdict. Keep the exact
  // stored stages available to the existing verified-cost recovery procedure.
  if(unknownCost)return {status:'cost_unresolved',waitingStage:'accounting',modelCalls:calls,cost,publicationApproved:false}
+ if(saved&&!reviewReceived)return {status:reviewing.status,reason:reviewing.reason,endpointDiagnostic:reviewing.endpointDiagnostic,
+  waitingStage:'reviewer',modelCalls:calls,cost,publicationApproved:false}
  // A pre-dispatch wait has no failed manuscript verdict. Keep the writer job
  // received so the exact response can be reused when review becomes available.
  if(/^recovery_/.test(reviewing.status)||['runtime_endpoint_preflight_wait','runtime_disabled','runtime_stopped_before_call','execution_time_budget_wait',
@@ -368,7 +418,9 @@ export async function runCurrencyRuntime({task,dataset,asOf,publications,env,sto
  try{runId=await store.finish(reviewReceived?reviewing.id:writing.id,report,{...validation,...(task.generationReason?{generationReason:task.generationReason}:{}),review:reviewBody,
   sourceUseReview:publicSourceDelivery({task,report,evaluatedOn:asOf.slice(0,10)})},cost)}
  catch{return {status:'runtime_finalization_wait',waitingStage:'storage',modelCalls:calls,cost,publicationApproved:false}}
- return {status:validation.contentReview==='passed'?'pending_admin_review':'content_review_hold',runId,modelCalls:calls,cost,
+ const capacityHeld=reviewing.reason==='runtime_review_budget_hold'
+ return {status:validation.contentReview==='passed'?'pending_admin_review':capacityHeld?'runtime_review_budget_hold':'content_review_hold',
+  ...(capacityHeld?{reason:reviewing.reason,waitingStage:'reviewer'}:{}),runId,modelCalls:calls,cost,
   ...(qualityIssues?.length?{qualityIssues}:{}),
   publicationApproved:false,sourceReview:'bound_fact_and_attributed_note_review_not_original_article_verification'}
 }

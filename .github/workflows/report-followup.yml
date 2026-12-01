@@ -5,8 +5,12 @@ on:
       action:
         description: 'plan inspects; reconcile checks existing costs only; execute requires server policy and budget'
         type: choice
-        options: [plan, reconcile, execute]
+        options: [plan, reconcile, execute, plan-saved-review, execute-saved-review]
         default: plan
+      report_run_id:
+        description: 'Existing report run ID for a saved review'
+        type: string
+        required: false
 permissions:
   contents: read
 # Same lock as the regular FX/mail workflow; never run two paid workers together.
@@ -50,19 +54,30 @@ jobs:
         run: npm run report:operate -- --action execute
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      - name: Check a saved manuscript without dispatching a model request
+        if: inputs.action == 'plan-saved-review'
+        run: npm run report:operate -- --action plan-saved-review --run-id "$REPORT_RUN_ID"
+        env:
+          REPORT_RUN_ID: ${{ inputs.report_run_id }}
+      - name: Review a saved manuscript
+        if: inputs.action == 'execute-saved-review' && vars.FX_REPORT_EXECUTION_MODE == 'execute'
+        run: npm run report:operate -- --action execute-saved-review --run-id "$REPORT_RUN_ID"
+        env:
+          REPORT_RUN_ID: ${{ inputs.report_run_id }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       - name: Reconcile existing expenses without model calls
         if: inputs.action == 'reconcile'
         run: npm run report:operate -- --action reconcile
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       - name: Reject disabled execution
-        if: inputs.action == 'execute' && vars.FX_REPORT_EXECUTION_MODE != 'execute'
+        if: (inputs.action == 'execute' || inputs.action == 'execute-saved-review') && vars.FX_REPORT_EXECUTION_MODE != 'execute'
         run: echo 'Report execution mode is not enabled'; exit 1
   admin-notice:
     needs: report
     if: >-
       ${{ always() && !cancelled() && github.ref == 'refs/heads/main'
-          && (inputs.action == 'execute' || inputs.action == 'reconcile') && vars.FX_ADMIN_REVIEW_EMAIL_ENABLED == 'true'
+          && (inputs.action == 'execute' || inputs.action == 'execute-saved-review' || inputs.action == 'reconcile') && vars.FX_ADMIN_REVIEW_EMAIL_ENABLED == 'true'
           && vars.FX_ADMIN_REVIEW_EMAIL_SEND_APPROVED == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

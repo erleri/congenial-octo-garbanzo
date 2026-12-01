@@ -6,7 +6,7 @@ import { approvalBlockers, missingReviewFacts, type ReviewValidation } from '../
 
 export interface ReviewRun {
   id: string; status: string; candidate: CurrencyReport; validation: ReviewValidation
-  attempt: number; created_at: string; cost?: { costUsd?: number | null }
+  attempt: number; created_at: string; cost?: { costUsd?: number | null; reviewReason?: string | null }
   referenceVersion?: string | null; editionKind?: string | null
   storage_required?: boolean; storageComplete?: boolean; expectedPublicId?: string | null
 }
@@ -27,7 +27,7 @@ export default function ReportReviewCard({run,busy,reason,revision,focused,targe
   return <article id={`review-target-${run.id}`} tabIndex={-1} className="db-review-run">
     <header className="review-card-heading">
       <div className="review-card-meta"><strong>{run.candidate.currency}</strong><span>{run.candidate.baseDate}</span><span>시도 {run.attempt}</span></div>
-      <span className={`review-state ${published?'published':'pending'}`}>{published?'승인':'검토 대기'}</span>
+      <span className={`review-state ${published?'published':'pending'}`}>{published?'승인':run.cost?.reviewReason==='runtime_review_budget_hold'?'검토 비용 한도':'검토 대기'}</span>
     </header>
     {reasonLabel&&<p className="review-storage-note">{decision||storedReason?'생성 사유':'저장된 원고 유형'} · {reasonLabel}</p>}
     <h3>{run.candidate.content.title}</h3>

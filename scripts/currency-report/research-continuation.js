@@ -35,6 +35,8 @@ export function sourceContinuation(item) {
   category='budget';action='wait_for_budget';resumeWhen='authorized_budget_available';resumeExact=true
  }else if(match(reasons,/source_request_budget$|source_request_budget_hold|comparison_input_budget_hold|complete_original_exceeds_budget|comparison_worst_case_exceeds_budget|source_two_stage_budget_exceeded/)){
   category='capacity';action='find_other_evidence';resumeWhen='other_material_or_request_policy_changed'
+ }else if(reasons.includes('runtime_review_budget_hold')){
+  category='capacity';action='resume_saved_stages';resumeWhen='review_request_fits_authorized_limit'
  }else if(match(reasons,/unsafe|processing_restricted|source_use_wait|source_review_withdrawn|original_use_or_input_hold|robots_disallowed|robots_unavailable|publisher_paywall|access_failed|http_[45]\d\d|publisher_delay_requires_scheduler/)){
   category='access';action='use_other_registered_source';resumeWhen='other_source_or_access_policy_changed'
  }else if(match(reasons,/extraction_failed|invalid_structured_article_body|source_metadata_hold|analysis_context_hold|discovery_incomplete|saved_capture_missing|alternative_index_unavailable/)){

@@ -1,6 +1,6 @@
 import {expect,it,vi} from 'vitest'
 import {runtimeFixture,memoryRuntimeStore,syntheticRuntimeTransport,runtimeTestEnv} from './runtime-fixture.js'
-import {runCurrencyRuntime,prepareRuntimeTask,prepareRuntimeReview,assessRuntimeReview} from './runtime.js'
+import {runCurrencyRuntime,prepareRuntimeTask,prepareRuntimeReview,assessRuntimeReview,prepareSavedRuntimeReview} from './runtime.js'
 import {assertRuntimeDestination,runtimePublications} from './runtime-store.js'
 import {runRuntimeWorker} from './runtime-worker.js'
 import {buildSharedDashboardPriceSnapshot} from './shared-price-contract.js'
@@ -130,4 +130,24 @@ it('binds the explicitly approved reviewer while keeping legacy defaults unchang
  const f=runtimeFixture(),legacy=prepareRuntimeTask(f),selected=prepareRuntimeTask({...f,reviewer:'sol'})
  expect(legacy.reviewer).toBe('sol-us');expect(selected.reviewer).toBe('sol')
  expect(selected.taskKey).not.toBe(legacy.taskKey);expect(selected.plan.body).toEqual(legacy.plan.body)
+})
+
+it('reuses a saved manuscript without calling the writer and rejects altered public fields before reserving',async()=>{
+ const fixture=runtimeFixture(),transport=syntheticRuntimeTransport(fixture.task),original=memoryRuntimeStore()
+ const initial=await runCurrencyRuntime({...fixture,...transport,env:runtimeTestEnv,store:original})
+ const [writing]=original.jobs,[draft]=original.drafts
+ const run={id:initial.runId,status:'pending_review',currency:fixture.currency,base_date:fixture.task.baseDate,
+  created_at:fixture.asOf,candidate:JSON.parse(JSON.stringify(draft.candidate)),validation:{contentReview:'unverified'},
+  cost:{reviewReason:'runtime_review_budget_hold'}}
+ const writer={id:writing.id,stage:'writer',state:'finished',run_id:run.id,request_hash:writing.requestHash,
+  cost_state:'confirmed',reserved_nano:writing.reservedNano,actual_nano:writing.actual,context:writing.context,response:writing.response}
+ const mutated=structuredClone(run);mutated.candidate.content.title='바꿔 쓴 원고'
+ expect(()=>prepareSavedRuntimeReview(mutated,writer)).toThrow('saved_manuscript_changed')
+ const store=memoryRuntimeStore(),send=vi.fn(transport.send),finish=vi.fn(()=>Promise.resolve(run.id))
+ const result=await runCurrencyRuntime({env:runtimeTestEnv,asOf:'2026-12-01T06:00:00Z',savedReview:{run,writer},
+  store:{...store,finish},preflight:transport.preflight,send})
+ expect(result).toMatchObject({status:'pending_admin_review',modelCalls:1,runId:run.id,publicationApproved:false})
+ expect(send).toHaveBeenCalledTimes(1)
+ expect(store.jobs).toMatchObject([{stage:'reviewer',parentId:writer.id}])
+ expect(finish.mock.calls[0][1]).toEqual(run.candidate)
 })
