@@ -14,6 +14,7 @@ import {buildSharedDashboardPriceSnapshot} from './shared-price-contract.js'
 import {evaluatePublicationCadence} from './publication-cadence.js'
 import {admittedSourceCatalog} from './source-admission-catalog.js'
 import {fullyReservedReceipt} from './recovery-policy.js'
+import {BASE_CALL_USD,FINAL_REVIEW_CALL_USD,recurringFinalReviewUsd} from './writer-policy.js'
 
 // Scheduling hint only; supply still validates every date, use decision and
 // claim. Do not let an optional pending source precede ready initial drafts.
@@ -48,9 +49,13 @@ export async function runOperationalReportBatch({dataset,countries,asOf,store,en
  if(!['sol','sol-us'].includes(writer)||!control.enabled||!control.review_enabled||control.writer!==writer)return {status:'runtime_disabled',modelCalls:0,publicationApproved:false}
  const writerCalls=approval?.writerCallAllowance??12,writerUsd=approval?.writerReserveUsd??3,
   sourceCalls=approval?.sourceMaxCalls??(approval?.maxCalls??0)-12
+ const finalReviewUsd=approval?.finalReviewUsd??BASE_CALL_USD
  const eligibleCountries=countries.filter(c=>!c.preparation||c.preparation.status==='planned').length
+ const perManuscriptNano=Math.round((BASE_CALL_USD+finalReviewUsd)*1e9), writerNano=Math.round(writerUsd*1e9)
+ if(![BASE_CALL_USD,FINAL_REVIEW_CALL_USD].includes(finalReviewUsd)||finalReviewUsd>recurringFinalReviewUsd(control,'operator_configured'))
+  throw Error('bound_final_review_allowance_required')
  if(!Number.isInteger(writerCalls)||writerCalls<2*eligibleCountries||writerCalls>12
-  ||!Number.isFinite(writerUsd)||writerUsd<eligibleCountries*.5||writerUsd>3
+  ||!Number.isFinite(writerUsd)||writerNano<eligibleCountries*perManuscriptNano||writerNano>6*perManuscriptNano
   ||!Number.isInteger(sourceCalls)||sourceCalls<0||sourceCalls+writerCalls>approval?.maxCalls)throw Error('bound_writer_source_allowances_required')
  if(approval?.version!=='operational-report-batch-approval/1'||approval.authorized!==true||approval.maxReports!==6
   ||!Number.isFinite(approval.budgetUsd)||approval.budgetUsd<=0||!Number.isInteger(approval.maxCalls)||approval.maxCalls<12
@@ -111,7 +116,7 @@ export async function runOperationalReportBatch({dataset,countries,asOf,store,en
    const supplyWith=onlySaved=>supplyRuntimeInput({dataset,currency,asOf,calendar:country.calendar,
     commentaryTarget:country.commentaryTarget,publications,handoff:country.handoff,
     legacyFrozenPolicy:!!country.preparation&&!country.preparation.eventRule,
-    claimTypingReview:country.claimTypingReview,periodicInput:country.periodicInput,eventCandidateIds:country.eventCandidateIds??[],sourcePlan,sourceRegister,processingRules,store:accountingStore,writer,reviewer,
+    claimTypingReview:country.claimTypingReview,periodicInput:country.periodicInput,eventCandidateIds:country.eventCandidateIds??[],sourcePlan,sourceRegister,processingRules,store:accountingStore,writer,reviewer,finalReviewUsd,
     acquire:async()=>({collection:country.collection,officialBackground:country.officialBackground,sources:[...new Set(country.collection.reviewQueue.map(c=>c.sourceId))],networkCalls:0}),
     review:async args=>{
      const reviewed=await reviewRuntimeSources({...args,registry,processingRules,saved:country.savedSourceReviews??[],onlySaved,

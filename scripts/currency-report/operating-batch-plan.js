@@ -9,7 +9,7 @@ import {compileResearchSourceCatalog,registeredNewsSourceForUrl} from './researc
 import {collectionAtReviewCutoff,validateSelectedReviewCard} from './selected-source-collection.js'
 import {applyMaterialProcessing} from './material-processing.js'
 import {prepareOriginalNewsCase} from './original-news-pipeline.js'
-import {writerProfile} from './writer-policy.js'
+import {BASE_CALL_USD,recurringFinalReviewUsd} from './writer-policy.js'
 import {savedSourceReview,newMaterialCandidates} from './operating-source-cache.js'
 import {inspectNewsPreselection} from './news-preselection.js'
 import {budgetedSourceDispatch} from './budgeted-source-dispatch.js'
@@ -59,6 +59,8 @@ export function prepareOperatingBatch({policy,dataset,countries,asOf,publication
  const expanded=sourceAdmissionState?admittedSourceCatalog({sourcePlan,sourceRegister,state:sourceAdmissionState,asOf}):null
  const catalog=compileResearchSourceCatalog(expanded?.sourcePlan??sourcePlan,expanded?.sourceRegister??sourceRegister),holds=[],rows=[],privateCountries=[]
  let plans=[]
+ const finalReviewUsd=recurringFinalReviewUsd(control,policy.state)
+ const manuscriptReserveNano=Math.round((BASE_CALL_USD+finalReviewUsd)*1e9)
  if(policy.sourceCatalogBinding!==(expanded?.baseCatalogId??catalog.catalogId))holds.push('source_configuration_changed')
  if(policy.processingRulesBinding!==fingerprint(processingRules))holds.push('processing_configuration_changed')
  if(!['operator_configured','trial_configured'].includes(policy.state)||policy.externalTransmissionAuthorization!=='approved_by_operator')holds.push('external_processing_configuration_pending')
@@ -126,13 +128,13 @@ export function prepareOperatingBatch({policy,dataset,countries,asOf,publication
   row.caseId=cadence?.caseId??null
   row.status=row.holds.length?'country_preparation_hold':row.noReportDue?'no_report_due':'planned'
   if(row.status!=='planned'){row.maxCalls=0;row.sourceMaxNano=0}
-  row.maximumUsd=row.status==='planned'?(row.sourceMaxNano+2*writerProfile('sol').perCallUsd*1e9)/1e9:0
+  row.maximumUsd=row.status==='planned'?(row.sourceMaxNano+manuscriptReserveNano)/1e9:0
   privateCountries.push({...structuredClone(country),collection,
    preparation:{eventRule:EVENT_RULE,...(baseline?{eventBaseline:baseline,eventOriginalIds:[...newOriginalIds]}:{}),status:row.status,holds:[...row.holds],...(policy.destination.provider==='azure/us'?{sourceWriter:'sol-us'}:{})}})
   rows.push(row)
  }
  const writerCallAllowance=2*rows.filter(r=>r.status==='planned').length
- const writerReserveUsd=writerCallAllowance*writerProfile('sol').perCallUsd
+ const writerReserveUsd=writerCallAllowance/2*manuscriptReserveNano/1e9
  if(policy.state==='operator_configured'){
   const dispatch=budgetedSourceDispatch(rows,plans,{...policy.limits,writerUsd:writerReserveUsd,writerCalls:writerCallAllowance})
   for(const row of rows){
@@ -141,7 +143,7 @@ export function prepareOperatingBatch({policy,dataset,countries,asOf,publication
     const selected=row.sources.filter(s=>dispatch.selected.has(s.planBinding))
     row.sourceMaxNano=selected.reduce((n,s)=>n+Math.ceil(s.maximumUsd*1e9),0)
     row.maxCalls=2+2*selected.length
-    row.maximumUsd=(row.sourceMaxNano+2*writerProfile('sol').perCallUsd*1e9)/1e9
+    row.maximumUsd=(row.sourceMaxNano+manuscriptReserveNano)/1e9
     const country=privateCountries.find(c=>c.currency===row.currency)
     const dispatchCardBindings=selected.map(s=>s.cardBinding)
     const deferredCardBindings=row.sources.filter(s=>s.status==='source_budget_deferred').map(s=>s.cardBinding)
@@ -160,6 +162,7 @@ export function prepareOperatingBatch({policy,dataset,countries,asOf,publication
  // transmission consent or turn one approved test into a recurring budget.
  const authorizationCandidate={version:'operational-report-batch-approval/1',authorized:false,maxReports:6,budgetUsd:policy.limits.batchUsd,
   maxCalls,sourceBudgetUsd:sourceNano/1e9,sourcePlanBindings:plans.map(p=>p.binding),writerCallAllowance,writerReserveUsd,
+  ...(finalReviewUsd>BASE_CALL_USD?{finalReviewUsd}:{}),
   sourceMaxCalls:2*plans.length,datasetBinding:fingerprint(dataset),
   rulesBinding:fingerprint(processingRules),countriesBinding:fingerprint(privateCountries),asOf,policyBinding:policy.binding,
   ...(expanded?{sourceAdmissionBinding:expanded.binding}:{})}

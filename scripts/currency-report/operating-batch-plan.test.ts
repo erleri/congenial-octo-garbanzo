@@ -4,7 +4,7 @@ import {originalPipelineFixture} from './original-news-pipeline-fixture.js'
 import {runtimeFixture} from './runtime-fixture.js'
 import {proposeOperatingPolicy,prepareOperatingBatch} from './operating-batch-plan.js'
 import {fingerprint} from './research-harness.js'
-import {oneTimeOperatingPolicy,assertOperatingPolicy,operatingPolicyDraft} from './operating-policy.js'
+import {oneTimeOperatingPolicy,assertOperatingPolicy,operatingPolicyDraft,recurringOperatingPolicy} from './operating-policy.js'
 import {bindSelectedOriginalReview} from './selected-source-collection.js'
 
 async function fixture(){
@@ -19,6 +19,17 @@ async function fixture(){
  return {...config,registry,dataset,countries,asOf,publicationsByCurrency:Object.fromEntries(currencies.map(c=>[c,[]])),
   control:{enabled:false,review_enabled:false,writer:'sol',monthly_limit_nano:0},policy:proposeOperatingPolicy(config),originalFixture:f}
 }
+it('reserves the extra five cents per eligible country from the existing recurring execution allowance',async()=>{
+ const f=await fixture()
+ const policy=recurringOperatingPolicy({config:f,authorizationReference:'synthetic-final-review-limit',configuredAt:f.asOf,monthlyUsd:30,writer:'sol'})
+ const control={enabled:true,review_enabled:true,writer:'sol',monthly_limit_nano:30000000000,per_call_limit_nano:250000000}
+ const normal=prepareOperatingBatch({...f,policy,control})
+ const expanded=prepareOperatingBatch({...f,policy,control:{...control,final_review_limit_nano:300000000}})
+ expect(expanded.authorizationCandidate).toMatchObject({budgetUsd:7,finalReviewUsd:.30,writerReserveUsd:3.3})
+ expect(normal.authorizationCandidate).toMatchObject({budgetUsd:7,writerReserveUsd:3})
+ expect(expanded.sourceMaximumUsd).toBeLessThanOrEqual(normal.sourceMaximumUsd)
+ expect(expanded.maxCalls).toBeLessThanOrEqual(60)
+})
 it('binds an explicitly selected US Azure writer without changing the default model or original-source route',async()=>{
  const f=await fixture(),defaults=operatingPolicyDraft(f)
  const trial=oneTimeOperatingPolicy({config:f,writer:'sol-us',datasetBinding:fingerprint(f.dataset),

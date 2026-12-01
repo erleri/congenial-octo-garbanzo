@@ -249,7 +249,7 @@ async function executeOperatingEnvelope({dataset,asOf,freshKey,refreshed,policy,
     incident:await storageState(store,'preflight',error,stats,execute||verifyStorage)}}
  summary.storage=storage
  const reviewer=policy.destination.reviewProvider==='azure'?'sol':'sol-us'
- const writerStages=[['writer',writerProfile(policy.writer)],['reviewer',writerProfile(reviewer)]]
+ const writerStages=[['writer',writerProfile(policy.writer)],['reviewer',writerProfile(reviewer,undefined,prepared.authorizationCandidate.finalReviewUsd)]]
  const checkWriterProfiles=typeof preflightWriterProfile==='function'?async()=>{
   for(const [stage,profile] of writerStages){
    try{await preflightWriterProfile(profile)}catch(error){

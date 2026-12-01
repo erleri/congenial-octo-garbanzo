@@ -5,6 +5,7 @@ import {assertOperatingPolicy,operatingConfigurationHolds,operatingPolicyDraft} 
 import {currentSourceAdmissionHold} from './source-admission-catalog.js'
 import {frozenSourceReviewHolds} from './operating-refresh.js'
 import {writerEndpointFailure,endpointError} from './endpoint-metadata.js'
+import {BASE_CALL_USD,recurringFinalReviewUsd} from './writer-policy.js'
 
 export async function runSavedReview({id,execute,store,env,asOf,sourcePlan,sourceRegister,processingRules,preflight,send,reconcile}){
  const result=(status,fields={})=>({status,runId:id,modelCalls:0,publicationApproved:false,...fields})
@@ -17,10 +18,13 @@ export async function runSavedReview({id,execute,store,env,asOf,sourcePlan,sourc
  if(policy.state!=='operator_configured'||operatingConfigurationHolds(policy,control).length||
    policy.processingRulesBinding!==current.processingRulesBinding||
    policy.sourceCatalogBinding!==current.sourceCatalogBinding)return result('saved_review_policy_hold')
- const {task,selected}=prepareSavedRuntimeReview(saved.run,saved.writer)
+ const finalReviewUsd=recurringFinalReviewUsd(control,policy.state)
+ const {task,selected}=prepareSavedRuntimeReview(saved.run,saved.writer,finalReviewUsd)
+ const reservationLimitNano=finalReviewUsd>BASE_CALL_USD?control.final_review_limit_nano:
+  Math.min(control.per_call_limit_nano,runtimeNano(policy.limits.perCallUsd))
  if(task.writer!==policy.writer||task.sourceUseReview?.externalModel!=='pass'||selected.body.model!==policy.destination.model||
    selected.profile.route!==(policy.destination.reviewProvider??policy.destination.provider)||
-   runtimeNano(selected.maximumUsd)>Math.min(control.per_call_limit_nano,runtimeNano(policy.limits.perCallUsd),runtimeNano(policy.limits.batchUsd))||
+   runtimeNano(selected.maximumUsd)>Math.min(reservationLimitNano,runtimeNano(policy.limits.batchUsd))||
    policy.limits.maxCalls<1)return result('saved_review_policy_hold')
  const batchKey=saved.writer.context.operatingBatchKey
  if(!batchKey)return result('saved_review_source_input_missing')
@@ -59,5 +63,5 @@ export async function runSavedReview({id,execute,store,env,asOf,sourcePlan,sourc
   begin:(job,hash)=>store.beginSavedReview(id,saved.seal,job,hash),
   finish:(job,_candidate,validation,cost)=>store.finishSavedReview(id,saved.seal,job,validation,cost),
  }
- return runCurrencyRuntime({task,asOf,env,store:scoped,savedReview:saved,preflight,send,reconcile})
+ return runCurrencyRuntime({task,asOf,env,store:scoped,savedReview:{...saved,finalReviewUsd},preflight,send,reconcile})
 }
