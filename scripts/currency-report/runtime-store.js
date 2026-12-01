@@ -125,6 +125,20 @@ export function createRuntimeStore({url,key,mode,env={},client}) {
    return j?{...j,context:await unpack(j.context,'serializedRuntimeContext'),
     response:j.response?ordered(j.response,'serializedRuntimeResponse'):null}:null
   },
+  savedReview:async id=>{
+   const row=await rpc('load_currency_report_saved_review',{p_run_id:id})
+   if(!row)return null
+   const {writer,run}=row
+   return {run,seal:row.seal,writer:{...writer,context:await unpack(writer.context,'serializedRuntimeContext'),
+    response:ordered(writer.response,'serializedRuntimeResponse')}}
+  },
+  reserveSavedReview:async (id,seal,r)=>rpc('reserve_currency_report_saved_review',{
+   p_run_id:id,p_seal:seal,p_task_key:r.taskKey,p_request_hash:r.requestHash,
+   p_context:await pack({...r.context,savedReviewRunId:id,savedReviewSeal:seal},'context','serializedRuntimeContext'),
+   p_reserved_nano:r.reservedNano,p_revision:r.revision}),
+  beginSavedReview:(run,seal,id,hash)=>rpc('begin_currency_report_saved_review',{p_run_id:run,p_seal:seal,p_id:id,p_hash:hash}),
+  finishSavedReview:(run,seal,id,validation,cost)=>rpc('finish_currency_report_saved_review',{
+   p_run_id:run,p_seal:seal,p_id:id,p_validation:validation,p_cost:cost}),
   stage:async task=>rpc('stage_currency_report_runtime_input',{p_task:await pack(task,'task','serializedRuntimeInput')}),
   input:async(currency,snapshotId)=>{const value=await rpc('load_currency_report_runtime_input',{p_currency:currency,p_snapshot_id:snapshotId});return value?unpack(value,'serializedRuntimeInput'):null},
   history:async currency=>Promise.all((await rpc('currency_report_runtime_history',{p_currency:currency})).map(async row=>({...row,

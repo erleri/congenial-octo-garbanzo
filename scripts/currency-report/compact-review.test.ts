@@ -11,8 +11,19 @@ it('preserves complete sentence and subclaim verdicts while emitting short origi
  expect(raw.review.claims.every(r=>r.anchors.every(a=>typeof a==='string'))).toBe(true)
  expect(raw.review.claims).toHaveLength(t.compiled.claimReview.claims.length)
  expect(assessRuntimeReview(t.compiled,{...decoded,review:{...decoded.review,reviewer:'Synthetic test'}}).validation.contentReview).toBe('passed')
- expect(decodeReviewInput(JSON.parse(selected.body.messages[1].content)).sources).toEqual(t.compiled.claimReview.sources)
- const {claims}=decodeReviewInput(JSON.parse(selected.body.messages[1].content))
+ const input=decodeReviewInput(JSON.parse(selected.body.messages[1].content))
+ const unpack=table=>table.rows.map(row=>Object.fromEntries(table.columns.map((key,index)=>[key,row[index]])))
+ const {sources}=input,claims=unpack(input.claims),anchorTable=unpack(input.anchorTable)
+ const old=prepareRuntimeReview({...f.task,reviewCoverageGuideVersion:'coverage-targets/2'},t.compiled)
+ const oldInput=decodeReviewInput(JSON.parse(old.body.messages[1].content))
+ expect(oldInput.sources).toEqual(t.compiled.claimReview.sources)
+ const projected=structuredClone(oldInput)
+ for(const source of projected.sources)if(source.sourceContext)delete source.sourceContext.passageHash
+ for(const claim of projected.claims)delete claim.claimHash
+ for(const anchor of projected.anchorTable)delete anchor.passageHash
+ expect({sources,claims,anchorTable}).toEqual({sources:projected.sources,claims:projected.claims,anchorTable:projected.anchorTable})
+ expect(old.reviewTransport).toEqual(selected.reviewTransport)
+ expect(selected.maximumUsd).toBeLessThan(old.maximumUsd)
  for(const claim of t.compiled.claimReview.claims)expect(claims.find(c=>c.id===claim.id).eligibleAnchorRefs).toEqual(
   selected.reviewTransport.anchors.filter(a=>claim.evidenceIds.includes(a.evidenceId)).map(a=>a.ref))
  expect(selected.body.messages[0].content).toContain('unverified/keep/verification_gap')
@@ -43,7 +54,7 @@ it('reports missing PEN-style anchors at the exact summary and subclaim position
 it('rejects an otherwise valid anchor from a different source for one clause',()=>{
  const f=runtimeFixture(),t=syntheticRuntimeTransport(f.task),selected=prepareRuntimeReview(f.task,t.compiled)
  const raw=encodeCompactReview(t.compiled.claimReview,t.reviewOutput)
- const claim=t.compiled.claimReview.claims.find(c=>c.target==='drivers.0.text')
+ const claim=t.compiled.claimReview.claims.find(c=>c.owner==='ai'&&selected.reviewTransport.anchors.some(a=>!c.evidenceIds.includes(a.evidenceId)))
  const unrelated=selected.reviewTransport.anchors.find(a=>!claim.evidenceIds.includes(a.evidenceId))
  expect(unrelated).toBeDefined()
  const row=raw.review.claims.find(c=>c.id===claim.id)
