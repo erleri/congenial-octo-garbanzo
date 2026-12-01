@@ -14,16 +14,29 @@ type Draft = {
   base_date: string
   manuscript: Manuscript
 }
+export type ManualDraftBuffer = Manuscript & {
+  owner: string
+  currency: Currency
+  date: string
+  draftId: string | null
+  expanded: boolean
+}
 
 const emptyParagraph = (): Paragraph => ({ text: '', sources: [''] })
 
-export default function ManualCurrencyReportDraft({ dataset }: { dataset: ExchangeRateDataset | null }) {
-  const [currency, setCurrency] = useState<Currency>('BRL')
-  const [date, setDate] = useState(dataset?.baseDate ?? '')
-  const [title, setTitle] = useState('')
-  const [summary, setSummary] = useState('')
-  const [paragraphs, setParagraphs] = useState([emptyParagraph()])
-  const [draftId, setDraftId] = useState<string | null>(null)
+export default function ManualCurrencyReportDraft({ dataset, owner, buffer, onChange }: {
+  dataset: ExchangeRateDataset | null
+  owner: string
+  buffer: ManualDraftBuffer | null
+  onChange: (draft: ManualDraftBuffer) => void
+}) {
+  const initial: ManualDraftBuffer = {
+    owner, currency: 'BRL', date: dataset?.baseDate ?? '', title: '', summary: '',
+    paragraphs: [emptyParagraph()], draftId: null, expanded: false,
+  }
+  const draft = buffer?.owner === owner ? buffer : initial
+  const { currency, date, title, summary, paragraphs, draftId, expanded } = draft
+  const update = (fields: Partial<ManualDraftBuffer>) => onChange({ ...draft, ...fields })
   const [drafts, setDrafts] = useState<Draft[]>([])
   const [preview, setPreview] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -61,18 +74,13 @@ export default function ManualCurrencyReportDraft({ dataset }: { dataset: Exchan
     && row.rateType === 'LOCAL_PER_USD' && row.date === date && row.value != null)
 
   const updateParagraph = (index: number, fields: Partial<Paragraph>) => {
-    setParagraphs(current => current.map((row, position) => position === index ? { ...row, ...fields } : row))
+    update({ paragraphs: paragraphs.map((row, position) => position === index ? { ...row, ...fields } : row) })
   }
 
   const loadDraft = (id: string) => {
     const draft = drafts.find(row => row.id === id)
     if (!draft) return
-    setDraftId(id)
-    setCurrency(draft.currency)
-    setDate(draft.base_date)
-    setTitle(draft.manuscript.title)
-    setSummary(draft.manuscript.summary)
-    setParagraphs(draft.manuscript.paragraphs)
+    update({ draftId: id, currency: draft.currency, date: draft.base_date, ...draft.manuscript })
     setNotice('')
   }
 
@@ -100,7 +108,7 @@ export default function ManualCurrencyReportDraft({ dataset }: { dataset: Exchan
       if (error || !data?.id) throw Error('manual_draft_save_failed')
       const row = { id: data.id, currency, base_date: date, manuscript }
       setDrafts(current => [row, ...current.filter(item => item.id !== row.id)].slice(0, 20))
-      setDraftId(row.id)
+      update({ draftId: row.id })
       setNotice('개인 AI 원고를 비공개 초안으로 저장했습니다.')
     } catch {
       setNotice('저장 결과를 확인하지 못했습니다. 같은 원고를 다시 저장해도 판본이 중복되지 않습니다.')
@@ -108,14 +116,16 @@ export default function ManualCurrencyReportDraft({ dataset }: { dataset: Exchan
   }
 
   return (
-    <details className="review-operations manual-report-draft">
+    <details className="review-operations manual-report-draft" open={expanded} onToggle={event => {
+      if (expanded !== event.currentTarget.open) update({ expanded: event.currentTarget.open })
+    }}>
       <summary>개인 AI 원고 등록</summary>
       <form onSubmit={save}>
         <fieldset disabled={busy}>
           <label>저장한 초안
             <select value={draftId ?? ''} onChange={event => {
               if (event.target.value) loadDraft(event.target.value)
-              else { setDraftId(null); setDate(dataset?.baseDate ?? ''); setTitle(''); setSummary(''); setParagraphs([emptyParagraph()]); setNotice('') }
+              else { onChange({ ...initial, currency, expanded: true }); setNotice('') }
             }}>
               <option value="">새 초안</option>
               {drafts.map(row => <option key={row.id} value={row.id}>{row.currency} · {row.base_date} · {row.manuscript.title}</option>)}
@@ -123,26 +133,26 @@ export default function ManualCurrencyReportDraft({ dataset }: { dataset: Exchan
           </label>
           <div className="review-toolbar">
             <label>통화
-              <select value={currency} disabled={!!draftId} onChange={event => setCurrency(event.target.value as Currency)}>
+              <select value={currency} disabled={!!draftId} onChange={event => update({ currency: event.target.value as Currency })}>
                 {currencies.map(code => <option key={code}>{code}</option>)}
               </select>
             </label>
-            <label>기준일 <input required type="date" value={date} disabled={!!draftId} onChange={event => setDate(event.target.value)} /></label>
+            <label>기준일 <input required type="date" value={date} disabled={!!draftId} onChange={event => update({ date: event.target.value })} /></label>
           </div>
           <p className="table-help">{reference ? `앱 기준환율 ${formatCellValue(reference.value, reference.status, currency)} ${currency} / USD · ${reference.date}` : '선택한 날짜의 기준환율을 확인할 수 없습니다.'}</p>
-          <label>제목 <input required maxLength={160} value={title} onChange={event => setTitle(event.target.value)} /></label>
-          <label>요약 <textarea required maxLength={1000} rows={2} value={summary} onChange={event => setSummary(event.target.value)} /></label>
+          <label>제목 <input required maxLength={160} value={title} onChange={event => update({ title: event.target.value })} /></label>
+          <label>요약 <textarea required maxLength={1000} rows={2} value={summary} onChange={event => update({ summary: event.target.value })} /></label>
           {paragraphs.map((row, index) => (
             <fieldset key={index}>
               <legend>문단 {index + 1}</legend>
               <label>본문 <textarea required maxLength={2400} rows={3} value={row.text} onChange={event => updateParagraph(index, { text: event.target.value })} /></label>
               <label>출처 URL (한 줄에 하나) <textarea required maxLength={6100} rows={2} value={row.sources.join('\n')}
                 onChange={event => updateParagraph(index, { sources: event.target.value.split('\n') })} /></label>
-              {paragraphs.length > 1 && <button type="button" onClick={() => setParagraphs(current => current.filter((_, i) => i !== index))}>문단 삭제</button>}
+              {paragraphs.length > 1 && <button type="button" onClick={() => update({ paragraphs: paragraphs.filter((_, i) => i !== index) })}>문단 삭제</button>}
             </fieldset>
           ))}
           <div className="review-toolbar">
-            <button type="button" disabled={paragraphs.length >= 6} onClick={() => setParagraphs(current => [...current, emptyParagraph()])}>문단 추가</button>
+            <button type="button" disabled={paragraphs.length >= 6} onClick={() => update({ paragraphs: [...paragraphs, emptyParagraph()] })}>문단 추가</button>
             <button type="button" aria-expanded={preview} onClick={() => setPreview(value => !value)}>미리보기</button>
             <button type="submit" className="review-primary">비공개 초안 저장</button>
           </div>

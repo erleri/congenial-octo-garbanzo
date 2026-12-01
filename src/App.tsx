@@ -17,6 +17,7 @@ import { recentMonthRange } from './lib/pageContext'
 import { usePageContext } from './hooks/usePageContext'
 import { recordPageUsage, recordUsage } from './lib/usage'
 import { CURRENCIES, type CurrencyCode, type CurrencyFilter } from './types/exchangeRate'
+import type { ManualDraftBuffer } from './components/ManualCurrencyReportDraft'
 import './App.css'
 import './ui2.css'
 
@@ -39,12 +40,14 @@ function App() {
   const [selectionNotice,setSelectionNotice]=useState('')
   const [customRange,setCustomRange]=useState(false)
   const rangeButton=useRef<HTMLButtonElement>(null)
+  const [manualDraft,setManualDraft]=useState<ManualDraftBuffer | null>(null)
   const reports=useDashboardReports(HAS_REPORTS,navigation.screen)
   usePageContext(navigation,locationHash)
   const {dataset,datasetSource,loading,error,excelPriority,fillMissing,dailyRangeLoading,dailyRangeNotice,
     filters,refreshData,ensureDailyRange,uploadAndMergeExcel,businessPlan,updateBusinessPlan,businessPlanStatus,adminAccess,
     businessPlanHistory,businessPlanHistoryStatus,loadMoreBusinessPlanHistory,requestBusinessPlanAccess,signOutBusinessPlanAccess}=useExchangeData()
   useEffect(()=>{void recordPageUsage(navigation)},[navigation,locationHash,adminAccess])
+  if(manualDraft&&(['signed_out','denied'].includes(adminAccess.phase)||(adminAccess.email&&manualDraft.owner!==adminAccess.email)))setManualDraft(null)
   const screen=navigation.screen
   // Fetch charts alongside FX data on the dashboard; report readers skip them.
   useEffect(()=>{if(screen==='dashboard')void loadDashboard()},[screen])
@@ -125,7 +128,7 @@ function App() {
 
   let content
   if(screen==='reports')content=HAS_REPORTS?<ReportBoundary onBack={()=>openScreen('dashboard')}><PublishedCurrencyReports hash={locationHash}/></ReportBoundary>:<div className="panel empty"><h2>리포트 제공이 현재 중지되어 있습니다.</h2><button className="quiet-button" onClick={()=>openScreen('dashboard')}>대시보드로</button></div>
-  else if(screen==='admin')content=<><nav className="admin-section-nav" aria-label="관리 영역"><button className="quiet-button selected" onClick={()=>openScreen('admin')}>데이터·리포트 관리</button><button className="quiet-button" onClick={()=>openScreen('plan')}>계획환율·변경 이력</button></nav>{HAS_REPORTS&&adminAccess.canManage?<section className="report-experience design-a"><CurrencyReportReview dataset={dataset} datasetSource={datasetSource} access={adminAccess}/></section>:!HAS_REPORTS&&adminAccess.canManage?legacyAdmin:null}{HAS_REPORTS&&!LOCAL_CURRENCY_REPORTS&&dataset&&businessPlanStatus.canEdit&&<details className="panel admin-legacy"><summary>데이터·메일 도구</summary>{legacyAdmin}</details>}</>
+  else if(screen==='admin')content=<><nav className="admin-section-nav" aria-label="관리 영역"><button className="quiet-button selected" onClick={()=>openScreen('admin')}>데이터·리포트 관리</button><button className="quiet-button" onClick={()=>openScreen('plan')}>계획환율·변경 이력</button></nav>{HAS_REPORTS&&adminAccess.canManage?<section className="report-experience design-a"><CurrencyReportReview dataset={dataset} datasetSource={datasetSource} access={adminAccess} manualDraft={manualDraft} onManualDraft={setManualDraft}/></section>:!HAS_REPORTS&&adminAccess.canManage?legacyAdmin:null}{HAS_REPORTS&&!LOCAL_CURRENCY_REPORTS&&dataset&&businessPlanStatus.canEdit&&<details className="panel admin-legacy"><summary>데이터·메일 도구</summary>{legacyAdmin}</details>}</>
   else if(!dataset)content=<div className={`panel empty ${error?'':'loading-panel'}`}><h2>{error?'환율을 불러오지 못했습니다.':'데이터를 불러오는 중입니다.'}</h2>{error?<><p className="table-help">리포트는 상단 메뉴에서 계속 이용할 수 있습니다.</p><button className="quiet-button" disabled={loading} onClick={()=>void refreshData()}>다시 시도</button></>:<p className="table-help">환율 자료를 확인하고 있습니다.</p>}</div>
   else if(screen==='dashboard')content=<>
     <Dashboard data={dataset} filters={filters} businessPlan={businessPlan} renderReportLink={currency=><div className="kpi-navigation">
