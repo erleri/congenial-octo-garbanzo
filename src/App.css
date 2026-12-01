@@ -771,6 +771,8 @@ main {
 
 .kpi-today-box {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
   gap: 2px;
   margin-top: 2px;
   border: 1px solid #d7e3f7;
@@ -780,10 +782,28 @@ main {
 }
 
 .kpi-today-box span {
+  grid-column: 1 / -1;
   color: #175cd3;
   font-size: 9.5px;
   font-weight: 800;
   text-transform: none;
+}
+
+.market-quote-link {
+  color: #12695d;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.daily-chart-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
 }
 
 .kpi-today-box strong {
