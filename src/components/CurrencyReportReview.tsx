@@ -4,6 +4,7 @@ import ReportReviewCard, { type ReviewRun as Run } from './ReportReviewCard'
 import './admin-review.css'
 import { withConnectionDeadline } from '../lib/reports/connection-deadline'
 import AdminOverview from './AdminOverview'
+import ManualCurrencyReportDraft, { type ManualDraftBuffer } from './ManualCurrencyReportDraft'
 import type { AdminAccess } from '../hooks/useAdminAccess'
 import type { DatasetSource, ExchangeRateDataset } from '../types/exchangeRate'
 import AdminReviewInbox from './AdminReviewInbox'
@@ -14,7 +15,7 @@ import {createReviewActionGate,reviewFailureMessage} from '../lib/reports/review
 interface Correction {key:string;revision:number;createdAt:string;status:string;lastReview?:{reason:string;decision:string;createdAt:string}|null;record:{currency:string;reportId:string;baseDate:string;claimId:string;quote:string;kind:string;reason:string;sourceUrl:string;before:{value?:number;period?:string};after:{value?:number;period?:string};testOnly:boolean}}
 interface Corrections {items:Correction[];pending:number;checks:{currency:string;checkedAt:string;coverage:{reportsChecked:number;missingSnapshotReports:number;unmappedEvidence:number;historyWindowLimited?:boolean;issues:string[]}}[]}
 const correctionIssues:Record<string,string>={current_article_binding_unverified:'기사 원자료 검사 미확인',current_statistics_binding_unverified:'새 통계 입력 검사 미확인',published_snapshot_binding_unverified:'발행 당시 입력 일치 여부 미확인',published_indicator_definition_unavailable:'과거 지표 정의 복원 불가',candidate_display_safety_hold:'후보 문장의 표시 안전성 확인 필요',candidate_capacity_review_required:'후보 상한에 도달해 일부 기록 보류'}
-export default function CurrencyReportReview({dataset=null,datasetSource='none',access}:{dataset?:ExchangeRateDataset|null;datasetSource?:DatasetSource;access:AdminAccess}) {
+export default function CurrencyReportReview({dataset=null,datasetSource='none',access,manualDraft,onManualDraft}:{dataset?:ExchangeRateDataset|null;datasetSource?:DatasetSource;access:AdminAccess;manualDraft?:ManualDraftBuffer|null;onManualDraft?:(draft:ManualDraftBuffer)=>void}) {
   const {canManage,recheck,revision}=access
   const [admin, setAdmin] = useState(false)
   const [runs, setRuns] = useState<Run[]>([]), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false)
@@ -140,6 +141,7 @@ export default function CurrencyReportReview({dataset=null,datasetSource='none',
     <div className="review-page-heading"><h2>데이터·리포트 관리</h2><a className="quiet-button" href="#report">승인 보고서 목록 →</a></div>{localReportMode()&&<p className="local-notice">격리된 로컬 DB · 운영 반영 없음</p>}
     {notice&&<p role="status" className="review-notice">{notice}</p>}
     {access.canManage && admin ? <><AdminReviewInbox target={target} state={targetState} item={targetItem}/><details className="review-operations" open={targetState==='current'&&!!targetItem&&['source','policy','incident'].includes(targetItem.kind)||undefined}><summary>운영 현황·연결·이용 정보</summary><AdminOverview focus={targetState==='current'?targetItem:null} runs={runs} pendingTotal={pendingTotal} dataset={dataset} datasetSource={datasetSource}/></details><div className="review-section-heading"><h2>리포트 검토 <small>대기 {pendingTotal}건</small></h2><button disabled={busy} onClick={()=>void load()}>상태 다시 읽기</button></div><div className="review-toolbar">{localReportMode()&&<label><input type="checkbox" checked={includeTest} onChange={event=>{reset();setIncludeTest(event.target.checked)}}/>합성 연결 시험 포함</label>}{pendingTotal>20&&<p>검토 대기 {pendingTotal}건 중 최근 20건과 메일에서 요청한 대상을 표시합니다.</p>}<label>반려·철회 사유 <input maxLength={500} value={reason} onChange={e=>setReason(e.target.value)} placeholder="반려·철회할 원고의 사유"/></label></div>
+      {access.email&&onManualDraft&&<ManualCurrencyReportDraft key={access.email} dataset={dataset} owner={access.email} buffer={manualDraft??null} onChange={onManualDraft} onPublished={()=>void load()}/>}
       {runs.filter(r=>r.status==='pending_review').map(renderRun)}{pendingTotal===0&&<p className="review-empty">검토 대기 원고가 없습니다.</p>}
       <details className="review-published" open={target?.kind==='report'&&runs.some(r=>r.id===target.id&&r.status==='published')||undefined}><summary>승인된 리포트 · {runs.filter(r=>r.status==='published').length}건</summary>
       {runs.filter(r=>r.status==='published').map(renderRun)}

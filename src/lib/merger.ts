@@ -36,6 +36,7 @@ export interface ExcelMergeOptions {
 }
 
 export interface RemoteExchangeDataOptions {
+  referenceDate?: string
   hanaReference?: {transition?: ExchangeRateDataset['hanaTransition'];effectiveFrom: string; quotes: {currency: CurrencyCode; date: string; value: number; source: FxPriceSource}[]}
   supplementalHistoryByCurrency?: Record<string, Record<string, number>>
   supplementalPriceSources?: Record<string, FxPriceSource>
@@ -271,7 +272,8 @@ export async function fetchRemoteExchangeData(
   baseDate = new Date(),
   options: RemoteExchangeDataOptions = {},
 ): Promise<ExchangeRateDataset> {
-  const endDate = formatDate(baseDate)
+  // The operating job binds source collection and merging to one Seoul business date.
+  const endDate = options.referenceDate ?? formatDate(baseDate)
   const startDate = '2010-01-01'
 
   const historyPayload = await fetchFrankfurterRange(startDate, endDate)

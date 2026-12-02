@@ -57,6 +57,13 @@ describe('approved dashboard email boundary',()=>{
     expect(payload.html.split(report().summary)).toHaveLength(7)
     expect(payload.refs).toHaveLength(6)
   })
+  it('labels a formally published special report in the scheduled digest',()=>{
+    const special=report({reportKind:'special',purpose:null})
+    const payload=buildApprovedEmailPayload(frame(),{reports:[special],notices:[]})
+    expect(payload.html).toContain('스페셜 리포트')
+    expect(payload.html).toContain(special.summary)
+    expect(payload.refs.map(r=>r.publicId)).toEqual([special.publicId])
+  })
   it('continues the frozen FX content on a report-only failure',()=>{
     const payload=buildApprovedEmailPayload(frame(),null,{lookupStatus:'unavailable'})
     expect(payload.refs).toEqual([])
