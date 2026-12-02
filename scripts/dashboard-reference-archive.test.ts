@@ -36,6 +36,7 @@ describe('adopted dashboard reference archive',()=>{
   const previous=dataset('2026-12-01',{'2026-12-01':5.57})
   const incoming={...dataset('2026-12-02',{'2026-12-02':5.55}),fetchedAt:'2026-12-01T15:01:00Z'}
   const now='2026-12-01T15:02:00Z'
+  expect(()=>retainDashboardReferences({...incoming,fetchedAt:'2026-12-01T14:58:00Z'},previous,'2026-12-01T14:59:00Z')).toThrow('clock_or_date')
   expect(value(retainDashboardReferences(incoming,previous,now).dataset,'2026-12-02')).toBe(5.55)
   expect(()=>retainDashboardReferences({...incoming,baseDate:'2026-12-03'},previous,now)).toThrow('clock_or_date')
   expect(()=>retainDashboardReferences({...incoming,fetchedAt:'2026-12-01T15:03:00Z'},previous,now)).toThrow('clock_or_date')
