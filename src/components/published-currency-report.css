@@ -33,5 +33,20 @@
 .published-currency-reports .brief-list-actions a:hover { text-decoration:underline; }
 .special-manuscript { white-space: pre-wrap; overflow-wrap: anywhere; }
 .special-report-content { display: grid; gap: 12px; }
+.report-experience .special-rate-chart { max-width: 780px; margin: 20px 0; }
+.report-experience .special-rate-chart .chart-unit { margin-top: 5px; }
+.report-experience .special-rate-chart .chart-foot { margin-bottom: 0; }
+.report-experience .special-report-content .brief-claim:first-child { margin-top: 0; }
 .manual-report-preview { min-width: 0; }
 .currency-paper .evidence-body a { overflow-wrap: anywhere; }
+@media(max-width:520px) {
+  .report-experience .special-rate-chart svg text { font-size: 28px; }
+  .report-experience .special-report-paper .paper-hero { padding: 16px 0; }
+  .report-experience .special-report-paper .paper-meta { font-size: 12px; }
+  .report-experience .special-rate-chart .chart-unit,
+  .report-experience .special-rate-chart .chart-foot { font-size: 12px; }
+}
+@media print {
+  .report-experience .special-report-paper { break-inside: auto; }
+  .special-rate-chart, .special-report-content .brief-claim { break-inside: avoid; }
+}

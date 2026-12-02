@@ -6,6 +6,8 @@ import { formatCellValue } from '../lib/formatters'
 import { REPORT_CURRENCIES, reportLink } from '../lib/currencyReportAccess'
 import type { CurrencyReport, ReportCurrency } from '../types/currencyReport'
 import CurrencyReportDetail from './CurrencyReportDetail'
+import '../local-report/report.css'
+import './published-currency-report.css'
 
 type Paragraph = { text: string; sources: string[] }
 type Manuscript = { title: string; summary: string; paragraphs: Paragraph[] }

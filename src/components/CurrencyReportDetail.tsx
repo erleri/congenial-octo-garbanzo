@@ -24,22 +24,39 @@ function Claim({ claim, report }: { claim: ReportClaim; report: CurrencyReport }
 }
 function Chart({ report }: { report: CurrencyReport }) {
   const [months, setMonths] = useState(3)
-  const { points, sparse, x } = reportChartData(report, months)
+  const special = report.generationMode === 'manual_special'
+  const { points, sparse, gapBefore, x } = reportChartData(report, special ? null : months, special ? report.baseDate : report.observedDate)
   if (points.length < 2) return <p>차트를 표시할 관측값이 부족합니다.</p>
   const min = Math.min(...points.map(p => p.value)), max = Math.max(...points.map(p => p.value))
+  const chartDecimals = special && max >= 100 ? 0 : 2
   const padding = (max - min || max * .01) * .16
   const low = min - padding, high = max + padding
   const y = (v: number) => 25 + (1 - (v - low) / (high - low)) * 195
-  const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ')
+  const line = points.map((p, i) => `${i && !(special && gapBefore(i)) ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ')
+  const dots = points.map((p, i) => <circle key={p.date} cx={x(i)} cy={y(p.value)} r={special?6:4.5} fill="currentColor">
+    <title>{`${p.date} · ${special ? formatCellValue(p.value, 'ok', report.currency) : p.value} ${report.currency} / 1 USD`}</title>
+  </circle>)
   const last = points.at(-1)!
-  return <section className="brief-chart"><div className="chart-toolbar"><div><span className="overline">THE CHANGE</span><h2>무엇이 달라졌나</h2></div><div className="range-tabs" aria-label="차트 기간">{[1, 3, 12].map(m => <button type="button" key={m} aria-pressed={months === m} onClick={() => setMonths(m)}>{m === 12 ? '1년' : `${m}개월`}</button>)}</div></div>
+  const mid = points.findIndex((_, index) => x(index) >= 320 && x(index) <= 485)
+  const lineMark = <path d={line} fill="none" stroke="currentColor" strokeWidth={special?3.5:2.7} strokeLinejoin="round"/>
+  return <section className={special?'brief-chart special-rate-chart':'brief-chart'}><div className="chart-toolbar"><div>{!special&&<span className="overline">THE CHANGE</span>}<h2>{special?'기준환율 추이':'무엇이 달라졌나'}</h2></div>{!special&&<div className="range-tabs" aria-label="차트 기간">{[1, 3, 12].map(m => <button type="button" key={m} aria-pressed={months === m} onClick={() => setMonths(m)}>{m === 12 ? '1년' : `${m}개월`}</button>)}</div>}</div>
     <div className="chart-unit">1 USD당 {report.currency} · 아래로 갈수록 {COUNTRY[report.currency].unit} 강세</div>
     <svg viewBox="0 0 755 255" role="img" aria-label={`${report.currency} 환율 ${points[0].date}부터 ${last.date}까지. 시작 ${points[0].value}, 마지막 ${last.value}.`}>
-      <defs><linearGradient id={`area-${report.currency}`} x1="0" y1="0" x2="0" y2="1"><stop stopColor="currentColor" stopOpacity=".14"/><stop offset="1" stopColor="currentColor" stopOpacity="0"/></linearGradient></defs>
-      {[0, .5, 1].map(t => <g key={t}><line x1="25" x2="680" y1={25 + t * 195} y2={25 + t * 195} stroke="#dfe6e5" strokeDasharray="3 5"/><text x="695" y={29 + t * 195}>{(high - t * (high - low)).toFixed(2)}</text></g>)}
-      {sparse ? points.map((p, i) => <circle key={`${p.date}-${i}`} cx={x(i)} cy={y(p.value)} r="4.5" fill="currentColor"><title>{p.date} · {p.value}</title></circle>) : <><path d={`${line} L675,220 L25,220 Z`} fill={`url(#area-${report.currency})`}/><path d={line} fill="none" stroke="currentColor" strokeWidth="2.7" strokeLinejoin="round"/><circle cx="675" cy={y(last.value)} r="4.5" fill="currentColor"/></>}
-      <text x="25" y="245">{points[0].date}</text><text x="595" y="245">{last.date}</text>
-    </svg><div className="chart-foot">보고서 관측일 {report.observedDate} · {sparse ? '일부 날짜의 관측값만 표시하며 점 사이의 경로는 추정하지 않습니다.' : '보고서에 저장된 관측값 · 가로축은 실제 날짜 간격입니다.'}</div>
+      {!special&&<defs><linearGradient id={`area-${report.currency}`} x1="0" y1="0" x2="0" y2="1"><stop stopColor="currentColor" stopOpacity=".14"/><stop offset="1" stopColor="currentColor" stopOpacity="0"/></linearGradient></defs>}
+      {[0, .5, 1].map(t => {
+        const tick = high - t * (high - low)
+        return <g key={t}><line x1="25" x2="680" y1={25 + t * 195} y2={25 + t * 195} stroke="#dfe6e5" strokeDasharray="3 5"/>
+          <text x={special?751:695} y={29 + t * 195} textAnchor={special?'end':undefined}>{tick.toFixed(chartDecimals)}</text></g>
+      })}
+      {special ? <>{lineMark}{dots}</> : sparse ? dots : <><path d={`${line} L675,220 L25,220 Z`} fill={`url(#area-${report.currency})`}/>{lineMark}<circle cx="675" cy={y(last.value)} r="4.5" fill="currentColor"/></>}
+      {special&&mid>=0&&<text x={x(mid)} y={y(points[mid].value)-15} textAnchor="middle">{points[mid].value.toFixed(chartDecimals)}</text>}
+      {special&&<text x={x(points.length-1)} y={y(last.value)-15} textAnchor="end">{last.value.toFixed(chartDecimals)}</text>}
+      <text x="25" y="245">{special ? points[0].date.slice(5).replace('-', '/') : points[0].date}</text>
+      {special&&mid>=0&&<text x={x(mid)} y="245" textAnchor="middle">{points[mid].date.slice(5).replace('-', '/')}</text>}
+      <text x={special?675:595} y="245" textAnchor={special?'end':undefined}>{special ? last.date.slice(5).replace('-', '/') : last.date}</text>
+    </svg><div className="chart-foot">{special
+      ? '원고에 저장된 관측값 · 휴일 보정값과 미관측 구간 제외'
+      : <>보고서 관측일 {report.observedDate} · {sparse ? '일부 날짜의 관측값만 표시하며 점 사이의 경로는 추정하지 않습니다.' : '보고서에 저장된 관측값 · 가로축은 실제 날짜 간격입니다.'}</>}</div>
   </section>
 }
 export default function CurrencyReportDetail({ report, onBack, backLabel = '← 대시보드로', mobileNavigation, onRefresh, preview = false }: {
@@ -66,7 +83,7 @@ export default function CurrencyReportDetail({ report, onBack, backLabel = '← 
   </div>
   if (special) return <>
     {toolbar}
-    <article className={`currency-paper currency-${report.currency.toLowerCase()}`}>
+    <article className={`currency-paper currency-${report.currency.toLowerCase()} special-report-paper`}>
       <header className="paper-hero">
         <div className="country-name"><span>{country.name} · {report.currency}</span></div>
         <h1>{report.content.title}</h1>
@@ -78,6 +95,7 @@ export default function CurrencyReportDetail({ report, onBack, backLabel = '← 
           ? <>{report.facts[0].label} {formatCellValue(report.facts[0].value, 'ok', report.currency)} {report.currency} / 1 USD{report.observedDate&&` · 관측일 ${report.observedDate}`}</>
           : '보고서 기준일의 앱 기준환율 자료 없음'}
       </div>
+      <Chart report={report}/>
       <section className="special-report-content" aria-label="스페셜 리포트 본문">
         {[report.content.change, ...report.content.drivers].map((claim, index) => <article className="brief-claim" key={index}>
           <p className="special-manuscript">{claim.text}</p>

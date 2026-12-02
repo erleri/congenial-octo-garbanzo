@@ -1,6 +1,6 @@
 begin;
 set local search_path=public,extensions,pg_catalog;
-select plan(7);
+select plan(8);
 
 insert into public.business_plan_admins(email) values ('special-editor@example.org');
 insert into public.fx_daily_rates(rate_date,currency,rate_type,rate_value,status,source,imputation_method)
@@ -18,6 +18,7 @@ begin
  draft:=(public.save_manual_currency_report_draft('BRL','1999-12-30',manuscript)->>'id')::uuid;
  p:=public.preview_manual_currency_report(draft);
  assert p->>'action'='publish' and p->'report'->'facts'->0->>'value'='1.81';
+ assert p->'report'->'series' = '[{"date":"1999-12-29","value":1.80},{"date":"1999-12-30","value":1.81}]'::jsonb;
  assert p->'report'->'content'->'change'->>'text'='First paragraph with two sources.';
  assert jsonb_array_length(p->'report'->'evidence')=2;
  assert public.resolve_currency_report('BRL','1999-12-30')->>'state'='not_found';
@@ -52,6 +53,7 @@ begin
  assert public.resolve_currency_report('BRL','1999-12-30',first_id)->>'state'='superseded';
  assert public.resolve_currency_report('BRL','1999-12-30',first_id)->'replacement'->>'id'=revised_id;
  assert public.resolve_currency_report('BRL','1999-12-30',revised_id)->>'revisionKind'='correction';
+ perform set_config('test.special_corrected_draft',next_draft::text,true);
 end $$;
 reset role;
 select pass('Preview is private, bound to the exact edition, and idempotent. Explicit correction preserves history.');
@@ -74,6 +76,20 @@ begin
 end $$;
 reset role;
 select pass('Special reports do not participate in the automatic publication baseline.');
+
+update public.fx_daily_rates set rate_value=1.79 where currency='BRL' and rate_date='1999-12-29' and rate_type='LOCAL_PER_USD';
+set local role authenticated;
+do $$
+declare p jsonb; r jsonb;
+begin
+ p:=public.preview_manual_currency_report(current_setting('test.special_corrected_draft')::uuid);
+ r:=public.resolve_currency_report('BRL','1999-12-30')->'report';
+ assert p->>'action'='published';
+ assert p->'report'->'series' = r->'series';
+ assert r->'series'->0->>'value'='1.80';
+end $$;
+reset role;
+select pass('The released series in the reader and admin views survives later FX dataset changes.');
 
 set local role authenticated;
 do $$
@@ -116,6 +132,8 @@ begin
  assert p->>'action'='publish';
  assert p->'report'->'facts'->0->>'label'='앱 기준환율 · 보정값';
  assert p->'report'->>'observedDate' is null;
+ assert jsonb_array_length(p->'report'->'series')=2;
+ assert not exists(select 1 from jsonb_array_elements(p->'report'->'series') x where x->>'date'='1999-12-31');
  perform set_config('test.special_draft_id',d::text,true);
  perform set_config('test.special_preview',p->>'version',true);
 end $$;

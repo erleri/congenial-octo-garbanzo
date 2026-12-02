@@ -12,6 +12,10 @@ it('shows a special report as the finalized manuscript in preview and on its pub
   report.content.summary='원고에 작성한 BRL_per_USD 설명'
   report.content.change={...report.content.change,text:'승인할 최종 본문\n두 번째 줄'}
   report.facts=[{id:'spot',value:5.51,label:'앱 기준환율 · 보정값'}]
+  report.series=[
+    {date:'2026-11-26',value:5.82},{date:'2026-11-27',value:5.65},
+    {date:'2026-11-30',value:5.56},{date:'2026-12-01',value:5.57},
+  ]
   const preview=renderToStaticMarkup(<CurrencyReportDetail report={report} onBack={()=>{}} preview/>)
   const published=renderToStaticMarkup(<CurrencyReportDetail report={report} onBack={()=>{}}/>)
   for(const html of [preview,published]){
@@ -20,6 +24,10 @@ it('shows a special report as the finalized manuscript in preview and on its pub
     expect(html).toContain(report.content.change.text)
     expect(html).toContain('앱 기준환율 · 보정값')
     expect(html).not.toContain('관측일')
+    expect(html).toContain('기준환율 추이')
+    expect(html.indexOf('기준환율 추이')).toBeLessThan(html.indexOf('승인할 최종 본문'))
+    expect(html).toMatch(/<path d="M[^"]+M[^"]+"/)
+    expect(html).not.toContain('차트 기간')
   }
   expect(preview).not.toContain('링크 복사')
   expect(published).toContain('링크 복사')

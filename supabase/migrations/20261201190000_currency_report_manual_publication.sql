@@ -31,6 +31,7 @@ declare
   claims jsonb := '[]';
   claim_sources jsonb;
   facts jsonb := '[]';
+  series jsonb;
   body jsonb;
   spot numeric;
   spot_imputation text;
@@ -59,6 +60,14 @@ begin
     when current_report.report->>'generationMode'='manual_special' then 'correct'
     else 'blocked' end;
 
+  if action='published' then
+    select candidate into strict body from public.currency_report_runs
+      where currency=draft.currency and base_date=draft.base_date
+        and rule_version='manual-special/1' and event_binding=v_public_id;
+    return jsonb_build_object('action',action,'report',body,'currentId',current_id,'state',existing.state,
+      'version',encode(extensions.digest(body::text,'sha256'),'hex'));
+  end if;
+
   for part in select value from jsonb_array_elements(draft.manuscript->'paragraphs') loop
     claim_sources := '[]';
     for source_url in select value from jsonb_array_elements_text(part->'sources') loop
@@ -84,12 +93,22 @@ begin
     facts := jsonb_build_array(jsonb_build_object('id','spot','value',spot,
       'label',case when spot_imputation='NONE' then '앱 기준환율' else '앱 기준환율 · 보정값' end));
   end if;
+  -- Pin the latest seven actual observations within the report's reference window.
+  select coalesce(jsonb_agg(jsonb_build_object('date',rate_date,'value',rate_value) order by rate_date),'[]')
+    into series
+    from (
+      select rate_date,rate_value from public.fx_daily_rates
+      where currency=draft.currency and rate_type='LOCAL_PER_USD'
+        and rate_date between draft.base_date-30 and draft.base_date
+        and status='ok' and imputation_method='NONE' and rate_value>0 and rate_value<'Infinity'::numeric
+      order by rate_date desc limit 7
+    ) observations;
   body := jsonb_build_object('id',v_public_id,'schemaVersion','currency-report/1','currency',draft.currency,
     'baseDate',draft.base_date,'observedDate',case when spot_imputation='NONE' then draft.base_date end,'publishedAt',null,
     'status','approved','generationMode','manual_special','content',jsonb_build_object(
       'title',draft.manuscript->>'title','summary',draft.manuscript->>'summary','change',claims->0,'drivers',claims-0,
       'implications','[]'::jsonb,'watch','[]'::jsonb,'limitations','[]'::jsonb),
-    'facts',facts,'series','[]'::jsonb,'evidence',evidence,'limitations','[]'::jsonb);
+    'facts',facts,'series',series,'evidence',evidence,'limitations','[]'::jsonb);
   return jsonb_build_object('action',action,'report',body,'currentId',current_id,'state',existing.state,
     'version',encode(extensions.digest(jsonb_build_array(body,current_id,current_report.withdrawn_at)::text,'sha256'),'hex'));
 end;
