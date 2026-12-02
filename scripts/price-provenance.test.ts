@@ -32,6 +32,21 @@ beforeEach(()=>{
 afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();vi.unstubAllEnvs()})
 
 describe('Operational price provenance (offline response fixtures)',()=>{
+ it('uses the Korean reference date across UTC midnight while preserving a same-day bank observation',async()=>{
+  vi.setSystemTime(new Date('2026-10-27T16:09:00Z'))
+  vi.stubGlobal('fetch',feed(false))
+  const date='2026-10-28'
+  const source=await recordPriceResponse('hana_bank','https://www.kebhana.com/cms/rate/wpfxd651_10i_01.do',{raw:'3.47225'},
+   {providerUpdatedAt:null,providerDate:date,dateMeaning:'provider_payload_date',priceKind:'conversion_reference',providerTimeZone:'Asia/Seoul'})
+  source.bankQuote={kind:'cross',rawValue:'3.47225',unit:'local_per_USD',bulletin:null}
+  const {fetchRemoteExchangeData}=await import('../src/lib/merger')
+  const dataset=await fetchRemoteExchangeData(new Date(),{referenceDate:date,
+   hanaReference:{effectiveFrom:'2026-10-27',quotes:[{currency:'PEN',date,value:3.47225,source}]}})
+  expect(dataset.baseDate).toBe(date)
+  expect(dataset.dailyRates.find(row=>row.currency==='PEN'&&row.date===date&&row.rateType==='LOCAL_PER_USD'))
+   .toMatchObject({value:3.47225,imputationMethod:'NONE'})
+  expect(dataset.fetchedAt).toBe('2026-10-27T16:09:00.000Z')
+ })
  it('selects Hana from the effective date and carries the bank observation through an unavailable day',async()=>{
   vi.stubGlobal('fetch',feed(false))
   const currencies=['BRL','MXN','CLP','COP','PEN','ARS'] as const

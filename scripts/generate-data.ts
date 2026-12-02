@@ -109,6 +109,7 @@ async function main() {
     console.log('Hana reference collection: '+JSON.stringify(quotes.slice(-6).map(q=>({currency:q.currency,date:q.date,value:q.value,kind:q.source.bankQuote?.kind}))))
   }
   const incoming = await fetchRemoteExchangeData(new Date(), {
+    referenceDate: today,
     hanaReference,
     supplementalHistoryByCurrency: supplementalRates,
     supplementalPriceSources,
