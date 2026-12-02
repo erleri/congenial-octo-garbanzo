@@ -7,7 +7,7 @@ import {
 import { fetchRemoteExchangeData } from '../src/lib/merger.ts'
 import { FULL_DATASET_PATH, STATIC_FALLBACK_PATH, writeDatasetFiles } from './dataset-files.ts'
 import type { FxPriceSource, DashboardReferenceRecovery } from '../src/types/exchangeRate'
-import {retainDashboardReferences} from './dashboard-reference-archive'
+import {dashboardReferenceDate,retainDashboardReferences} from './dashboard-reference-archive'
 import {verifyReferenceRecovery} from './dashboard-reference-recovery'
 import {publishedHanaComparisonDates,prepareHanaTransition,HANA_EFFECTIVE_FROM} from './hana-transition'
 import {fetchHanaRates, type HanaQuote} from './hana-rates'
@@ -78,7 +78,7 @@ async function main() {
 
   const effectiveFrom = process.env.FX_HANA_EFFECTIVE_FROM || previousDataset.hanaTransition?.effectiveFrom
   let hanaReference: {effectiveFrom: string; quotes: HanaQuote[];transition:Awaited<ReturnType<typeof prepareHanaTransition>>} | undefined
-  const today = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
+  const today = dashboardReferenceDate(new Date())
   if(effectiveFrom&&effectiveFrom!==HANA_EFFECTIVE_FROM)throw Error('hana_rollout_date_mismatch')
   if (effectiveFrom && effectiveFrom<=today) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom) || effectiveFrom > today) throw Error('hana_effective_date_invalid')
