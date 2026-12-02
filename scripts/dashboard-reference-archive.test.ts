@@ -32,6 +32,15 @@ function dataset(baseDate:string,days:Record<string,number>,withSources=true):Ex
 const value=(data:ExchangeRateDataset,day:string,currency='BRL',type='LOCAL_PER_USD')=>data.dailyRates.find(r=>r.date===day&&r.currency===currency&&r.rateType===type)?.value
 
 describe('adopted dashboard reference archive',()=>{
+ it('accepts the new Seoul date before UTC midnight while rejecting future dates and timestamps',()=>{
+  const previous=dataset('2026-12-01',{'2026-12-01':5.57})
+  const incoming={...dataset('2026-12-02',{'2026-12-02':5.55}),fetchedAt:'2026-12-01T15:01:00Z'}
+  const now='2026-12-01T15:02:00Z'
+  expect(()=>retainDashboardReferences({...incoming,fetchedAt:'2026-12-01T14:58:00Z'},previous,'2026-12-01T14:59:00Z')).toThrow('clock_or_date')
+  expect(value(retainDashboardReferences(incoming,previous,now).dataset,'2026-12-02')).toBe(5.55)
+  expect(()=>retainDashboardReferences({...incoming,baseDate:'2026-12-03'},previous,now)).toThrow('clock_or_date')
+  expect(()=>retainDashboardReferences({...incoming,fetchedAt:'2026-12-01T15:03:00Z'},previous,now)).toThrow('clock_or_date')
+ })
  it('keeps an adopted current-day quote and its exact original provider when that date becomes a different vendors historical series',()=>{
   const old=dataset('2026-11-02',{'2026-11-02':5}),fresh=dataset('2026-11-03',{'2026-11-02':5.1,'2026-11-03':5.2})
   const before=[structuredClone(old),structuredClone(fresh)]

@@ -14,6 +14,8 @@ import {referenceDigest as hash,verifyReferenceRecovery} from './dashboard-refer
 type Archive=DashboardReferenceArchive
 const date=(v:string)=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v
 const stamp=(v:string)=>typeof v==='string'&&/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(v)&&Number.isFinite(Date.parse(v))
+const dashboardDateFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'})
+export const dashboardReferenceDate=(instant:Date)=>dashboardDateFormat.format(instant)
 const positive=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v)&&v>0
 const key=(d:string,c:string,t:string)=>`${d}|${c}|${t}`
 const body=<T extends {id:string}>(value:T)=>{const {id,...b}=value;void id;return b}
@@ -92,7 +94,7 @@ function captureSelections(archive:Archive,data:ExchangeRateDataset,now:string,b
   }
 }
 export function retainDashboardReferences(incoming:ExchangeRateDataset,previous:ExchangeRateDataset,now=new Date().toISOString(),recoveries:DashboardReferenceRecovery[]=[]) {
-  if(!date(incoming.baseDate)||!date(previous.baseDate)||incoming.baseDate<previous.baseDate||!stamp(now)||incoming.baseDate>now.slice(0,10)||!stamp(incoming.fetchedAt)||!stamp(previous.fetchedAt)
+  if(!date(incoming.baseDate)||!date(previous.baseDate)||incoming.baseDate<previous.baseDate||!stamp(now)||incoming.baseDate>dashboardReferenceDate(new Date(now))||!stamp(incoming.fetchedAt)||!stamp(previous.fetchedAt)
     ||Date.parse(incoming.fetchedAt)>Date.parse(now)||Date.parse(previous.fetchedAt)>Date.parse(now))throw Error('reference_generation_clock_or_date_invalid')
   if(previous.coverage?.limitedDailyHistory)throw Error('full_previous_reference_dataset_required')
   validateReferenceArchive(previous,true)
