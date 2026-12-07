@@ -9,8 +9,9 @@ import { FULL_DATASET_PATH, STATIC_FALLBACK_PATH, writeDatasetFiles } from './da
 import type { FxPriceSource, DashboardReferenceRecovery } from '../src/types/exchangeRate'
 import {dashboardReferenceDate,retainDashboardReferences} from './dashboard-reference-archive'
 import {verifyReferenceRecovery} from './dashboard-reference-recovery'
-import {publishedHanaComparisonDates,prepareHanaTransition,HANA_EFFECTIVE_FROM} from './hana-transition'
+import {publishedHanaComparisonDates,prepareHanaTransition,prepareHanaKrwTransition,HANA_EFFECTIVE_FROM} from './hana-transition'
 import {fetchHanaRates, type HanaQuote} from './hana-rates'
+import {HANA_KRW_CURRENCIES,HANA_KRW_EFFECTIVE_FROM} from '../src/lib/hana-comparison'
 
 type RepoSupplementalCache = {
   fetchedAt: string
@@ -94,17 +95,27 @@ async function main() {
       if (row.rateType !== 'LOCAL_PER_USD' || row.source !== 'API' || row.imputationMethod !== 'NONE') continue
       const quote = previousDataset.priceProvenance?.quotesByDate[row.date]?.[row.currency]
       const source = quote && previousDataset.priceProvenance?.sources[quote.sourceId]
+      if(row.date>=HANA_KRW_EFFECTIVE_FROM&&HANA_KRW_CURRENCIES.includes(row.currency)&&source?.bankQuote?.kind!=='krw_cross'){
+        throw Error('hana_krw_cutover_conflicts_with_adopted_history')
+      }
       if (source?.provider === 'hana_bank' && quote.value === row.value) quotes.push({currency:row.currency,date:row.date,value:row.value,source})
     }
     for(let day=effectiveFrom;day<=today;day=new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,10)){
       if(day!==today&&['BRL','MXN','CLP','COP','PEN','ARS'].every(currency=>quotes.some(q=>q.currency===currency&&q.date===day)))continue
-      const fresh=await fetchHanaRates(day)
-      for(const quote of fresh)if(!quotes.some(q=>q.currency===quote.currency&&q.date===quote.date))quotes.push(quote)
+      const fresh=await fetchHanaRates(day,fetch,day>=HANA_KRW_EFFECTIVE_FROM?'krw_cross':'initial')
+      for(const quote of fresh){
+        if(quote.source.bankQuote?.kind==='krw_cross'&&quote.date<HANA_KRW_EFFECTIVE_FROM)continue
+        if(!quotes.some(q=>q.currency===quote.currency&&q.date===quote.date))quotes.push(quote)
+      }
     }
-    const publishedDates=(await publishedHanaComparisonDates(process.env.VITE_SUPABASE_URL!,process.env.SUPABASE_SERVICE_ROLE_KEY!)).filter(date=>date<effectiveFrom)
+    const publishedDates=await publishedHanaComparisonDates(process.env.VITE_SUPABASE_URL!,process.env.SUPABASE_SERVICE_ROLE_KEY!)
     const previousDates=previousDataset.dailyRates.filter((r:{date:string;rateType:string})=>r.rateType==='LOCAL_PER_USD'&&r.date<effectiveFrom).map((r:{date:string})=>r.date).sort()
     const dayBefore=new Date(Date.parse(today+'T00:00:00Z')-86400000).toISOString().slice(0,10)
-    const transition=await prepareHanaTransition(previousDataset,[...publishedDates,...previousDates.slice(-1),...(previousDataset.hanaTransition?[]:[dayBefore])],effectiveFrom)
+    const oldTransition=await prepareHanaTransition(previousDataset,[...publishedDates.filter(date=>date<effectiveFrom),
+      ...previousDates.slice(-1),...(previousDataset.hanaTransition?[]:[dayBefore])],effectiveFrom)
+    const beforeKrwCutover=new Date(Date.parse(HANA_KRW_EFFECTIVE_FROM+'T00:00:00Z')-86400000).toISOString().slice(0,10)
+    const transition=await prepareHanaKrwTransition(previousDataset,oldTransition,
+      [...publishedDates,dayBefore,previousDataset.baseDate,beforeKrwCutover],today)
     hanaReference = {effectiveFrom,quotes,transition}
     console.log('Hana reference collection: '+JSON.stringify(quotes.slice(-6).map(q=>({currency:q.currency,date:q.date,value:q.value,kind:q.source.bankQuote?.kind}))))
   }

@@ -17,7 +17,7 @@ export function prepareSharedWritingBrief({handoff,writer='sol',purpose='market'
   ||c.ruleVersion!==s.ruleVersion||c.currency!==s.currency||c.referenceSnapshotId!==s.snapshotId||!Array.isArray(s.series))
   throw new Error('bound_shared_writing_material_required')
  const current=getDashboardDaily(s.series,s.currency,s.baseDate),previous=getDashboardPreviousDaily(s.series,s.currency,s.baseDate)
- const change=getDashboardDailyChange(current,previous,{hanaTransition:s.hanaTransition,fetchedAt:s.fetchedAt}),pct=Number.isFinite(change)?change*100:null
+ const change=getDashboardDailyChange(current,previous,{hanaTransition:s.hanaTransition,fetchedAt:s.fetchedAt,dailyRates:s.series}),pct=Number.isFinite(change)?change*100:null
  if(fingerprint(current??null)!==fingerprint(s.current)||fingerprint(previous??null)!==fingerprint(s.previous)
   ||pct!==s.changePct)throw new Error('shared_snapshot_numeric_projection_mismatch')
  const before=fingerprint(handoff),profile=writerProfile(writer),items=Object.values(c.sections).flat()

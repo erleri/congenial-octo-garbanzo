@@ -79,9 +79,13 @@ export function prepareRuntimeTask({dataset,currency,asOf,publications=[],calend
   const anchor=purpose==='periodic'?publications.find(r=>r.id===cadence.anchorId):purpose==='policy'
    ?latestExplanation(publications,currency,asOf):null
   if(purpose==='periodic'&&!anchor?.report)return {version:RUNTIME_VERSION,status:'held',reason:'published_explanation_snapshot_required',cadence,modelCalls:0}
+  const currentLineage=snapshot.lineage.current,oldLineage=anchor?.snapshot.lineage?.current
+  const comparable=anchor&&currentLineage.provider==='hana_bank'
+   &&(oldLineage?.provider!=='hana_bank'||currentLineage.hanaKind!==oldLineage.hanaKind)
+   ?hanaComparison({hanaTransition:snapshot.hanaTransition,fetchedAt:snapshot.fetchedAt},currency,anchor.snapshot.current.date,currentLineage.hanaKind):undefined
   const previous=anchor?{id:anchor.id,currency,origin:'published_record',observedDate:anchor.snapshot.current.date,
    value:anchor.snapshot.current.value,publishedAt:anchor.publishedAt,
-   ...(snapshot.lineage.current.provider==='hana_bank'&&anchor.snapshot.lineage?.current?.provider!=='hana_bank'?{comparable:hanaComparison({hanaTransition:snapshot.hanaTransition,fetchedAt:snapshot.fetchedAt},currency,anchor.snapshot.current.date)}:{}),
+   ...(comparable!==undefined?{comparable}:{}),
    explanations:[anchor.report.content?.summary,...(anchor.report.content?.drivers??[]).map(d=>d.text),
     ...(anchor.report.content?.implications??[]).map(d=>d.text)].filter(s=>typeof s==='string').slice(0,8)}:undefined
   if(purpose==='policy'&&!legacyFrozenPolicy&&!previous)return {version:RUNTIME_VERSION,status:'held',reason:'event_evidence_wait',cadence,modelCalls:0}

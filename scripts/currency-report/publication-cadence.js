@@ -28,6 +28,24 @@ const cleanPoint=(s,expected=null)=>s?.current&&validDate(s.current.date)&&Numbe
  &&s.current.rateType==='LOCAL_PER_USD'&&!!referenceRowOrigin(s.series??[],s.current)
  &&(s.numericStatus==='pass'||calendarFreshness(s,expected))&&s.referenceBasis?.status==='pass'
  &&s.referenceBasis.version===REPORT_REFERENCE_POLICY.version&&s.ruleVersion===SHARED_REPORT_RULE_VERSION
+function corroborateCopMovement(snapshot,anchorDate,asOf,threshold,change){
+ const evidence=snapshot.hanaTransition?.krw?.copTrm
+ const unavailable={status:'unavailable'}
+ if(!stamp(evidence?.capturedAt)||Date.parse(evidence.capturedAt)>Math.min(Date.parse(asOf),Date.parse(snapshot.fetchedAt))
+  ||!Number.isFinite(Date.parse(snapshot.fetchedAt))||!/^[a-f0-9]{64}$/.test(evidence.rawSha256)
+  ||!Array.isArray(evidence.observations))return unavailable
+ const get=date=>{
+  const matches=evidence.observations.filter(p=>validDate(p.validFrom)&&validDate(p.validThrough)
+   &&p.validFrom<=date&&date<=p.validThrough&&Number.isFinite(p.value)&&p.value>0)
+  return matches.length===1?matches[0]:null
+ }
+ const from=get(anchorDate),to=get(snapshot.current.date)
+ if(!from||!to)return unavailable
+ const pct=(to.value-from.value)/from.value*100
+ const confirmed=Math.abs(pct)>=threshold&&Math.sign(pct)===Math.sign(change)
+ return {status:confirmed?'confirmed':'not_confirmed',pct,anchorDate,currentDate:snapshot.current.date,
+  anchorTrm:from.value,currentTrm:to.value}
+}
 const anchorShape=r=>r&&id(r.id)&&COUNTRY_REPORT_PROFILES[r.currency]&&stamp(r.publishedAt)
  &&['market','periodic','policy','correction'].includes(r.kind)&&['published','pending','failed','rejected'].includes(r.state)
  &&['published_record','simulated'].includes(r.origin)
@@ -66,8 +84,9 @@ export function evaluatePublicationCadence({snapshot,asOf,publications=[],calend
   if(snapshot.unit!==old.unit||snapshot.dateMeaning!==old.dateMeaning||snapshot.referenceBasis.version!==old.referenceBasis.version
    ||snapshot.ruleVersion!==old.ruleVersion)comparisonHolds.push('reference_definition_changed')
   const oldProvider=old.lineage?.current?.provider,currentProvider=snapshot.lineage?.current?.provider
-  if(currentProvider==='hana_bank'&&oldProvider!=='hana_bank'){
-   comparisonReference=hanaComparison({hanaTransition:snapshot.hanaTransition,fetchedAt:snapshot.fetchedAt},currency,old.current.date)
+  const hanaKind=snapshot.lineage?.current?.hanaKind,oldHanaKind=old.lineage?.current?.hanaKind
+  if(currentProvider==='hana_bank'&&(oldProvider!=='hana_bank'||hanaKind!==oldHanaKind)){
+   comparisonReference=hanaComparison({hanaTransition:snapshot.hanaTransition,fetchedAt:snapshot.fetchedAt},currency,old.current.date,hanaKind)
    if(!comparisonReference)comparisonHolds.push('reference_source_bridge_missing')
    else comparisonDetails.push({reason:'same_date_hana_comparison',date:old.current.date,publishedValue:old.current.value,comparisonValue:comparisonReference.value,actualBankDate:comparisonReference.date,resolution:'preserve_publication_use_hana_comparator'})
   }else if(oldProvider&&currentProvider&&oldProvider!==currentProvider)comparisonHolds.push('reference_provider_changed')
@@ -86,7 +105,10 @@ export function evaluatePublicationCadence({snapshot,asOf,publications=[],calend
  const triggers=[]
  if(correctionIds.length)triggers.push('correction')
  if(!anchor)triggers.push('bootstrap')
- if(threshold!==null&&cumulativePct!==null&&Math.abs(cumulativePct)>=threshold)triggers.push('cumulative')
+ const movementDue=threshold!==null&&cumulativePct!==null&&Math.abs(cumulativePct)>=threshold
+ const copMovementCheck=movementDue&&currency==='COP'&&snapshot.lineage?.current?.hanaKind==='krw_cross'
+  ?corroborateCopMovement(snapshot,anchor.snapshot.current.date,asOf,threshold,cumulativePct):null
+ if(movementDue&&(!copMovementCheck||copMovementCheck.status==='confirmed'))triggers.push('cumulative')
  if(due&&date>=due)triggers.push('periodic')
  if(eventCandidateIds.length)triggers.push('event_research')
  const caseId=fingerprint({version:PUBLICATION_CADENCE_VERSION,policyVersion:REPORT_CADENCE_POLICY_VERSION,currency,anchorId:anchor?.id??null,policyStatus,threshold})
@@ -98,6 +120,7 @@ export function evaluatePublicationCadence({snapshot,asOf,publications=[],calend
   :hasPriceHold?'data_wait':!triggers.length?'no_active_trigger':openCase?'existing_case_update':'research_candidate'
  const result={version:PUBLICATION_CADENCE_VERSION,policyVersion:REPORT_CADENCE_POLICY_VERSION,currency,checkedOnKst:date,policyStatus,thresholdPct:threshold,
   anchorId:anchor?.id??null,anchorBaseDate:anchor?reportBaseDate(anchor):null,anchorObservedDate:anchor?.snapshot.current.date??null,periodicDueDate:due,cumulativePct,...(comparisonReference?{comparisonReference}:{}),
+  ...(copMovementCheck?{copMovementCheck}:{}),
   direction:cumulativePct===null?'unverified':cumulativePct>0?'local_currency_weaker':cumulativePct<0?'local_currency_stronger':'unchanged',
   status,triggers,caseId,checkId,duplicateCheck,dataHolds,comparisonHolds,comparisonDetails,correctionReportIds:correctionIds,
   researchAllowed:!duplicateCheck&&(correctionIds.length>0||eventCandidateIds.length>0||!hasPriceHold&&policyStatus!=='decision_pending'&&triggers.length>0),

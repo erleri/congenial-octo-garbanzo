@@ -29,6 +29,11 @@ function packetFromBrief(brief,handoff,purpose,previous) {
     attributions:r.attributions.map(a=>({...a,sourcePassageId:a.passageId,passageId:`p${i}`}))}))}})
  })
  const fmt=v=>new Intl.NumberFormat('ko-KR',{maximumFractionDigits:6}).format(v)
+ const transition=s.hanaTransition
+ const matches=q=>q.currency===s.currency&&[s.previous.date,s.previousComparison?.requestedDate,previous?.observedDate].includes(q.requestedDate)
+ const hanaTransition=transition?{version:transition.version,effectiveFrom:transition.effectiveFrom,quotes:transition.quotes.filter(matches),
+  ...(transition.krw&&s.lineage.current.hanaKind==='krw_cross'
+   ?{krw:{effectiveFrom:transition.krw.effectiveFrom,quotes:transition.krw.quotes.filter(matches)}}:{})}:null
  const packet={currency:material.currency,baseDate:material.referenceDate,observedDate:s.current.date,observationAt:null,
   marketData:{fetchedAt:s.fetchedAt,source:s.current.source,rateType:'LOCAL_PER_USD',dateMeaning:s.dateMeaning,
    referencePolicy:material.referencePolicy,lineage:s.lineage,commentaryDate:material.commentaryDate,...(material.commentaryPeriod?{commentaryPeriod:material.commentaryPeriod}:{}),
@@ -37,7 +42,7 @@ function packetFromBrief(brief,handoff,purpose,previous) {
    {id:'previous',label:`${fmt(s.previousComparison?.value??s.previous.value)} ${s.unit}`,value:s.previousComparison?.value??s.previous.value,date:s.previous.date},
    {id:'day',label:`${s.changePct>=0?'+':''}${s.changePct.toFixed(2)}%`,value:s.changePct,date:s.baseDate}],
   series:structuredClone(s.series),evidence,limitations:[material.commentaryPeriod?'수치는 대시보드 기준환율입니다. 뉴스 해설은 별도로 표시한 기간의 시장 움직임을 다루며, 그 기간의 설명을 당일 기준환율 변화의 직접 원인으로 보지 않습니다.':SHARED_REFERENCE_LIMITATION],mechanismApplications:[],
-  sharedReference:{...(s.hanaTransition?{hanaTransition:{...s.hanaTransition,quotes:s.hanaTransition.quotes.filter(q=>q.currency===s.currency&&[s.previous.date,previous?.observedDate].includes(q.requestedDate))}}:{}),version:SHARED_WRITING_VERSION,inputPolicyVersion:SHARED_INPUT_POLICY_VERSION,ruleVersion:material.ruleVersion,referenceSnapshotId:s.snapshotId,
+  sharedReference:{...(hanaTransition?{hanaTransition}:{}),version:SHARED_WRITING_VERSION,inputPolicyVersion:SHARED_INPUT_POLICY_VERSION,ruleVersion:material.ruleVersion,referenceSnapshotId:s.snapshotId,
    ...(handoff.materialConnection.asOf?{materialCutoff:{version:'independent-material-cutoff/1',asOf:handoff.materialConnection.asOf}}:{}),
    snapshotBinding:brief.referenceSnapshotBinding,materialBinding:brief.materialBinding,commentaryDate:material.commentaryDate,
    ...(material.commentaryPeriod?{commentaryPeriod:material.commentaryPeriod}:{}),
@@ -49,7 +54,9 @@ function packetFromBrief(brief,handoff,purpose,previous) {
     comparison:'previous_reference_observation_only',noPublishedAnchor:true}}:{}),
    ...(purpose==='periodic_check'?{edition:{version:'shared-periodic-check/1',kind:'periodic_check',previous,
     comparison:'published_reference_and_explanation',relation:'unverified_until_separate_review'}}:{})}}
- if(s.previousComparison)packet.limitations.push('전일 비교는 이전 기준일에 조회한 하나은행 값으로 계산합니다. 이전 화면의 다른 공급자 값과 구분합니다.')
+ if(s.previousComparison)packet.limitations.push(s.previousComparison.source.bankQuote?.kind==='krw_cross'
+  ?'전일 변동은 이전 기준일의 하나은행 최초 고시 매매기준율을 같은 방식으로 계산해 비교합니다.'
+  :'전일 비교는 이전 기준일에 조회한 하나은행 값으로 계산합니다. 이전 화면의 다른 공급자 값과 구분합니다.')
  if(previous?.comparable){
   packet.facts.push({id:'comparable_previous',label:`${fmt(previous.comparable.value)} ${s.unit} (하나은행 동일 기준일 비교값)`,value:previous.comparable.value,date:previous.observedDate})
   packet.limitations.push('지난 공개 원고의 숫자는 발행 당시 값으로 보존합니다. 누적 변화는 같은 기준일의 하나은행 비교값을 분모로 계산합니다.')

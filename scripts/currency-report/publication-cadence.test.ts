@@ -16,6 +16,29 @@ const publication=(extra={})=>({id:'published-one',currency:'CLP',kind:'market',
 const inspect=(s=snapshot(100),extra={})=>evaluatePublicationCadence({snapshot:s,asOf:'2026-10-19T03:00:00Z',publications:[publication()],
  calendar:{status:'confirmed',expectedReferenceDate:s.current.date},...extra})
 
+it('uses an equal-basis anchor and corroborates only the COP movement trigger',()=>{
+ const old=snapshot(100,'2026-11-13','COP')
+ old.lineage.current.provider='hana_bank'
+ const anchor=publication({currency:'COP',snapshot:old,publishedAt:'2026-11-16T10:00:00Z'})
+ const quote={currency:'COP',date:'2026-11-13',requestedDate:'2026-11-13',value:3300,source:{
+  provider:'hana_bank',providerDate:'2026-11-13',providerTimeZone:'Asia/Seoul',origin:'response',
+  endpoint:'https://www.kebhana.com/cms/rate/wpfxd651_01i_01.do',digestMeaning:'parsed_json',responseSha256:'a'.repeat(64),
+  capturedAt:'2026-12-07T12:00:00Z',bankQuote:{kind:'krw_cross',rawValue:'0.40',usdKrw:'1320.00',unit:'KRW_per_local',bulletin:1}}}
+ const trm=(value:number)=>({capturedAt:'2026-12-08T01:00:00Z',rawSha256:'a'.repeat(64),observations:[
+  {validFrom:'2026-11-13',validThrough:'2026-11-13',value:3300},{validFrom:'2026-12-06',validThrough:'2026-12-08',value}]})
+ const check=(evidence?:ReturnType<typeof trm>,quotes=[quote])=>{
+  const current={...snapshot(3400,'2026-12-08','COP'),fetchedAt:'2026-12-08T02:00:00Z',
+   lineage:{current:{provider:'hana_bank',hanaKind:'krw_cross'}},
+   hanaTransition:{version:'hana-transition/1',effectiveFrom:'2026-11-19',quotes:[],krw:{effectiveFrom:'2026-12-08',quotes,copTrm:evidence}}}
+  return inspect(current,{asOf:'2026-12-08T03:00:00Z',publications:[anchor]})
+ }
+ expect(check()).toMatchObject({triggers:['periodic'],copMovementCheck:{status:'unavailable'}})
+ expect(check(trm(3350))).toMatchObject({triggers:['periodic'],copMovementCheck:{status:'not_confirmed'}})
+ expect(check(trm(3200))).toMatchObject({triggers:['periodic'],copMovementCheck:{status:'not_confirmed'}})
+ expect(check(trm(3400))).toMatchObject({triggers:['cumulative','periodic'],copMovementCheck:{status:'confirmed'},cumulativePct:expect.closeTo(3.030303)})
+ expect(check(trm(3400),[])).toMatchObject({cumulativePct:null,comparisonHolds:['reference_source_bridge_missing']})
+ expect(old.current.value).toBe(100)
+})
 it('detects compounded small moves and direction without rounding a below-threshold value into a trigger',()=>{
  expect(inspect(snapshot(100*1.003**6)).triggers).not.toContain('cumulative')
  expect(inspect(snapshot(100*1.003**7))).toMatchObject({thresholdPct:2,direction:'local_currency_weaker'})

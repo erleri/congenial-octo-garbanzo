@@ -7,6 +7,15 @@ const initial=(date='2026년11월17일',round=1)=>`<p class="txtRateBox">기준�
 const cross=`<p class="txtRateBox">기준일 : 2026년11월17일</p><table><thead><tr><th>Cross Rate</th></tr></thead><tbody>${row(['PERU','Sol','PEN','391.66','3.40860'])}${row(['ARGENTINA','Peso','ARS','0.86','1,549.87500'])}</tbody></table>`
 const captured='2026-11-17T12:00:00Z'
 afterEach(()=>vi.restoreAllMocks())
+it('calculates the new four-currency reference from the same first bulletin and preserves raw KRW inputs',async()=>{
+ const html=initial().replace('<th>미화환산율</th>','<th>통화</th><th colspan="4">현찰</th><th colspan="2">송금</th><th>외화수표</th><th>매매 기준율</th><th>환가료율</th><th>미화환산율</th>')
+  .replace('<tbody>','<tbody>'+row(['미국 USD',...Array(7).fill('1'),'1,317.30','1','1.0000']))
+ const fixture=html.replace(/<td>1<\/td><td>1<\/td><td>0\.0003<\/td>/,'<td>0.38</td><td>1</td><td>0.0003</td>')
+ const rates=await parseHanaRates(fixture,'initial','2026-11-17',captured,'krw_cross')
+ expect(rates.find(q=>q.currency==='COP')).toMatchObject({value:1317.3/.38,source:{bankQuote:{kind:'krw_cross',rawValue:'0.38',usdKrw:'1,317.30',bulletin:1}}})
+ await expect(parseHanaRates(fixture.replace('미국 USD','기타 XXX'),'initial','2026-11-17',captured,'krw_cross')).rejects.toThrow()
+ await expect(parseHanaRates(fixture.replace('<th>매매 기준율</th><th>환가료율</th>','<th>환가료율</th><th>매매 기준율</th>'),'initial','2026-11-17',captured,'krw_cross')).rejects.toThrow()
+})
 it('uses reciprocals for four initial quotes and the direct Cross Rate for PEN and ARS',async()=>{
  const quotes=[...await parseHanaRates(initial(),'initial','2026-11-17',captured),...await parseHanaRates(cross,'cross','2026-11-17',captured)]
  expect(quotes.map(q=>q.currency)).toEqual(HANA_CURRENCIES)
