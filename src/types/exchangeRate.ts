@@ -150,7 +150,8 @@ export interface ExchangeRateDataset {
   movingComparison: MovingComparisonRow[]
   rawSheets?: RawSheet[]
   coverage?: DatasetCoverage
-  hanaTransition?: {version:'hana-transition/1';effectiveFrom:string;quotes:HanaComparisonQuote[]}
+  hanaTransition?: {version:'hana-transition/1';effectiveFrom:string;quotes:HanaComparisonQuote[];
+    krw?: {effectiveFrom:string;quotes:HanaComparisonQuote[];copTrm?: CopTrmEvidence}}
   priceProvenance?: FxPriceProvenance
   referenceArchive?: DashboardReferenceArchive
 }
@@ -220,7 +221,10 @@ export interface DashboardReferenceRecovery {
 // Optional for backward compatibility. Dataset dates are not local sessions.
 export interface FxPriceSource {
   provider: 'frankfurter_v1' | 'exchange_rate_api' | 'open_er_api' | 'currency_api' | 'alpha_vantage' | 'hana_bank' | 'unverified_supplemental' | 'manual_backfill'
-  bankQuote?: {kind: 'initial' | 'cross'; rawValue: string; unit: 'USD_per_local' | 'local_per_USD'; bulletin: 1 | null}
+  bankQuote?:
+    | {kind:'initial';rawValue:string;unit:'USD_per_local';bulletin:1}
+    | {kind:'cross';rawValue:string;unit:'local_per_USD';bulletin:null}
+    | {kind:'krw_cross';rawValue:string;unit:'KRW_per_local';bulletin:1;usdKrw:string}
   endpoint: string | null
   capturedAt: string | null
   responseSha256: string | null
@@ -238,6 +242,11 @@ export interface FxPriceSource {
 }
 
 export interface HanaComparisonQuote {currency:CurrencyCode;requestedDate:string;date:string;value:number;source:FxPriceSource}
+export interface CopTrmEvidence {
+  capturedAt:string
+  rawSha256:string
+  observations:Array<{validFrom:string;validThrough:string;value:number}>
+}
 
 export interface FxPriceProvenance {
   version: 'fx-price-provenance/1'

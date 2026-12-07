@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import {validDate} from './core.js'
 import {MARKET_ZONES} from './market-calendar.js'
 import {getDashboardDaily,getDashboardPreviousDaily,getDashboardDailyChange} from '../../src/lib/dashboard-price.js'
-import {hanaComparison} from '../../src/lib/hana-comparison.js'
+import {HANA_KRW_CURRENCIES,hanaComparison,validHanaQuote} from '../../src/lib/hana-comparison.js'
 import {referenceRowOrigin} from './dashboard-reference-state.js'
 
 export const SHARED_REPORT_RULE_VERSION='shared-dashboard-report/3'
@@ -91,24 +91,15 @@ export function readDashboardPriceLineage(dataset,row) {
   ||!providerHosts[source.provider]?.includes(endpoint.hostname)
   ||(source.provider==='alpha_vantage')!==(source.priceKind==='provider_daily_close')
   ||endpoint.search||endpoint.hash||!endpoints.includes(endpoint.href)&&!snapshotEndpoint.test(endpoint.href))return unknown('source_record_invalid')
- if(source.provider==='hana_bank'){
-  const bank=source.bankQuote,initial=['BRL','MXN','CLP','COP'].includes(row.currency)
-  const raw=bank?.rawValue
-  if(!bank||!['BRL','MXN','CLP','COP','PEN','ARS'].includes(row.currency)||typeof raw!=='string'
-   ||!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(raw))return unknown('source_record_invalid')
-  const n=Number(raw.replaceAll(',',''))
-  if(!positive(n)||row.value!==(initial?1/n:n)||source.providerDate!==row.date
-   ||bank.kind!==(initial?'initial':'cross')||bank.unit!==(initial?'USD_per_local':'local_per_USD')
-   ||bank.bulletin!==(initial?1:null)||source.providerTimeZone!=='Asia/Seoul'
-   ||endpoint.pathname!==(initial?'/cms/rate/wpfxd651_01i_01.do':'/cms/rate/wpfxd651_10i_01.do'))return unknown('source_record_invalid')
- }
+ if(source.provider==='hana_bank'&&!validHanaQuote(row.currency,row.date,row.value,source))return unknown('source_record_invalid')
  if(source.providerTimeZone!==null){try{new Intl.DateTimeFormat('en',{timeZone:source.providerTimeZone})}catch{return unknown('source_record_invalid')}}
  return {status:'recorded',reason:'provider_recorded_market_session_unverified',provider:source.provider,
   providerUpdatedAt:source.providerUpdatedAt,providerDate:source.providerDate,dateMeaning:source.dateMeaning,
   providerTimestampLocal:source.providerTimestampLocal??null,
   priceKind:source.priceKind,providerTimeZone:source.providerTimeZone,capturedAt:source.capturedAt,
   transport:source.transport??'unknown',
-  responseSha256:source.responseSha256,observedAt:null,localSessionDate:null}
+  responseSha256:source.responseSha256,observedAt:null,localSessionDate:null,
+  ...(source.bankQuote?.kind==='krw_cross'?{hanaKind:'krw_cross'}:{})}
 }
 
 export function buildSharedDashboardPriceSnapshot({dataset,currency,asOf,calendar}) {
@@ -136,8 +127,15 @@ export function buildSharedDashboardPriceSnapshot({dataset,currency,asOf,calenda
  const expectedCurrent=calendar?.status==='confirmed'&&calendar.expectedReferenceDate===dataset.baseDate
   &&current?.date===dataset.baseDate
  if(dataset.baseDate<asOf.slice(0,10)&&!expectedCurrent)holds.push('older_saved_dataset_not_current_market')
- const previousComparison=dataset.hanaTransition&&current?.date>=dataset.hanaTransition.effectiveFrom&&previous?hanaComparison(dataset,currency,previous.date):null
- if(dataset.hanaTransition&&current?.date>=dataset.hanaTransition.effectiveFrom&&lineage.previous.provider!=='hana_bank'&&!previousComparison)holds.push('previous_source_comparison_missing')
+ const krw=dataset.hanaTransition?.krw
+ const crossActive=krw&&current?.date>=krw.effectiveFrom&&HANA_KRW_CURRENCIES.includes(currency)
+ const requiresPreviousBridge=crossActive?lineage.current.hanaKind==='krw_cross'&&lineage.previous.hanaKind!=='krw_cross'
+  :dataset.hanaTransition&&current?.date>=dataset.hanaTransition.effectiveFrom&&lineage.previous.provider!=='hana_bank'
+ const previousComparison=dataset.hanaTransition&&current?.date>=dataset.hanaTransition.effectiveFrom&&previous
+  &&(!crossActive||requiresPreviousBridge)
+  ?hanaComparison(dataset,currency,crossActive?previousOrigin?.date??previous.date:previous.date,crossActive?'krw_cross':undefined):null
+ if(requiresPreviousBridge&&!previousComparison)holds.push('previous_source_comparison_missing')
+ if(crossActive&&current?.imputationMethod==='NONE'&&lineage.current.hanaKind!=='krw_cross')holds.push('current_hana_krw_source_unverified')
  const series=all.filter(r=>r.date<=dataset.baseDate).map(project).sort((a,b)=>a.date.localeCompare(b.date))
  // Recorded response metadata is not a certification of a local market close.
  const recorded=lineage.current.status==='recorded'

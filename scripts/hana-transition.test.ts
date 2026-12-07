@@ -10,11 +10,14 @@ import {sharedOwnedChange} from './currency-report/shared-writing-contract.js'
 import {fingerprint} from './currency-report/research-harness.js'
 import type {FxPriceSource,HanaComparisonQuote} from '../src/types/exchangeRate'
 import {buildReferenceContext,attachReferenceContext} from '../src/lib/reference-context'
+import {getCurrencyDetails} from './email-template.js'
 
 const quote=(date:string,raw='0.0100'):HanaComparisonQuote=>({currency:'BRL',requestedDate:date,date,value:1/Number(raw),source:{
  provider:'hana_bank',endpoint:'https://www.kebhana.com/cms/rate/wpfxd651_01i_01.do',capturedAt:'2026-10-28T02:00:00Z',responseSha256:'a'.repeat(64),digestMeaning:'parsed_json',providerDate:date,
  providerUpdatedAt:null,providerTimestampLocal:null,providerTimeZone:'Asia/Seoul',dateMeaning:'provider_payload_date',priceKind:'conversion_reference',
  observedAt:null,localSessionDate:null,origin:'response',transport:'direct',bankQuote:{kind:'initial',rawValue:raw,unit:'USD_per_local',bulletin:1}}})
+const krwQuote=(date:string,rawValue:string)=>({...quote(date),value:1300/Number(rawValue),
+ source:{...quote(date).source,bankQuote:{kind:'krw_cross' as const,rawValue,unit:'KRW_per_local' as const,bulletin:1 as const,usdKrw:'1300.00'}}})
 function fixture(){
  const f=runtimeFixture(),dataset=structuredClone(f.dataset),q=quote('2026-10-28','0.0099')
  dataset.dailyRates[0].value=90;dataset.dailyRates[1].value=q.value
@@ -85,4 +88,25 @@ it('keeps a versioned context for DB-loaded dashboards and rejects another gener
  expect(hydrated.hanaTransition).toEqual(f.dataset.hanaTransition)
  expect(()=>attachReferenceContext(db,'generation-two',context)).toThrow('reference_context_version_mismatch')
  expect(()=>attachReferenceContext({...db,fetchedAt:'2026-10-28T03:00:00Z'},'generation-one',context)).toThrow('reference_context_version_mismatch')
+})
+
+it('uses the same first-day comparison in the dashboard, email and periodic report even when the prior published source was Hana',()=>{
+ const f=fixture(),old=f.publications[0].snapshot,current=krwQuote('2026-10-28','13.00'),prior=krwQuote('2026-10-27','12.74')
+ old.lineage.current.provider='hana_bank'
+ const anchor=krwQuote(old.current.date,'12.87')
+ f.dataset.hanaTransition.krw={effectiveFrom:'2026-10-28',quotes:[prior,anchor]}
+ f.dataset.priceProvenance.sources.bank=current.source
+ f.dataset.priceProvenance.quotesByDate['2026-10-28'].BRL.value=current.value
+ f.dataset.dailyRates.find(row=>row.date==='2026-10-28').value=current.value
+ const s=buildSharedDashboardPriceSnapshot(f)
+ const {binding,...connection}=f.handoff.materialConnection;expect(binding).toBeTruthy()
+ connection.referenceSnapshotId=s.snapshotId
+ f.handoff={...f.handoff,reportPriceSnapshot:s,materialConnection:{...connection,binding:fingerprint(connection)}}
+ expect(s.lineage.current.hanaKind).toBe('krw_cross')
+ expect(s.changePct).toBeCloseTo(-2)
+ expect(getCurrencyDetails(f.dataset).find(row=>row.currency==='BRL').dailyChange).toBeCloseTo(-0.02)
+ const result=prepareRuntimeTask({...f,eventCandidateIds:['news']})
+ expect(result).toMatchObject({status:'prepared',cadence:{comparisonReference:{value:anchor.value}},plan:{packet:{sharedReference:{
+  edition:{previous:{value:70,comparable:{value:anchor.value}}}}}}})
+ expect(sharedOwnedChange(result.plan.packet).factIds).toContain('comparable_previous')
 })

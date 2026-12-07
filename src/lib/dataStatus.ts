@@ -16,7 +16,8 @@ export function datasetStatus(data: ExchangeRateDataset | null, now=Date.now(), 
     const binding=data.priceProvenance?.quotesByDate[data.baseDate]?.[currency]
     const source=binding&&binding.value===row?.value?data.priceProvenance?.sources[binding.sourceId]:undefined
     return {currency,source:source?providers[source.provider]:'출처 상세 미기록',providerDate:source?.providerDate??null,
-      providerUpdatedAt:source?.providerUpdatedAt??null,price:source?.priceKind==='conversion_reference'?'환산 기준':source?.priceKind==='provider_daily_close'?'공급자 일별 종가':'가격 정의 미확인',
+      providerUpdatedAt:source?.providerUpdatedAt??null,price:source?.bankQuote?.kind==='krw_cross'?'최초 고시 매매기준율 환산'
+        :source?.priceKind==='conversion_reference'?'환산 기준':source?.priceKind==='provider_daily_close'?'공급자 일별 종가':'가격 정의 미확인',
       observed:!!row&&row.value!==null&&row.source!=='IMPUTED',verified:!!source&&source.priceKind!=='unverified'}
   })
   // A scheduled release is a minimum expected date, not a ceiling on valid data.

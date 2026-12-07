@@ -184,7 +184,8 @@ export async function planAutomaticSupply({dataset,asOf,calendarByCurrency,store
    acquisitionError??=correctionCheck.status
   const cadence=publicationsByCurrency[currency]?evaluatePublicationCadence({snapshot,asOf:cutoff,calendar,publications:publicationsByCurrency[currency],eventCandidateIds}):null
   const publicationDecision=cadence?{status:cadence.status,cumulativePct:cadence.cumulativePct,thresholdPct:cadence.thresholdPct,
-   periodicDueDate:cadence.periodicDueDate,dataHolds:cadence.dataHolds,comparisonHolds:cadence.comparisonHolds,comparisonDetails:cadence.comparisonDetails}:null
+   periodicDueDate:cadence.periodicDueDate,dataHolds:cadence.dataHolds,comparisonHolds:cadence.comparisonHolds,comparisonDetails:cadence.comparisonDetails,
+   ...(cadence.copMovementCheck?{copMovementCheck:cadence.copMovementCheck}:{})}:null
   const row={currency,status,acquisitionError,correctionCheck,candidates:collection.reviewQueue.length,cadenceStatus:cadence?.status??'history_unavailable',publicationDecision,researchWindow,researchFeedback,sourceMonitor,sourceMonitorStatus,
    referenceStatus:calendar.reason??calendar.referenceState?.status??calendar.status,
    sourceStates:[...(collection.outcomes??[]).map(o=>({sourceId:o.sourceId,status:o.status})),

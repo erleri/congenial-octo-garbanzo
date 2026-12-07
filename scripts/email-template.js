@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { renderEmailReportDigest } from './email-report-digest.js'
+import {getDashboardDailyChange,getDashboardPreviousDaily} from '../src/lib/dashboard-price.js'
 
 export const MAJOR_CURRENCIES = ['BRL', 'MXN', 'CLP', 'COP', 'ARS', 'PEN']
 
@@ -80,16 +81,6 @@ function previousMonth(year, month) {
   return month === 1 ? [year - 1, 12] : [year, month - 1]
 }
 
-function findPreviousDailyValue(dailyRates, currency, baseDate) {
-  return dailyRates
-    .filter((row) =>
-      row.currency === currency &&
-      row.rateType === 'LOCAL_PER_USD' &&
-      row.date < baseDate &&
-      typeof row.value === 'number',
-    )
-    .sort((a, b) => b.date.localeCompare(a.date))[0]?.value ?? null
-}
 
 function calculatePlanDelta(planValue, actualValue) {
   if (
@@ -221,13 +212,8 @@ export function getCurrencyDetails(dataset, businessPlan = null) {
     const low52 = yearlyValues.length ? Math.min(...yearlyValues) : null
     const high52 = yearlyValues.length ? Math.max(...yearlyValues) : null
     const todayValue = latestRow?.value ?? null
-    const previousDailyValue = findPreviousDailyValue(dailyRates, currency, baseDate)
-    const dailyChange =
-      typeof todayValue === 'number' &&
-      typeof previousDailyValue === 'number' &&
-      previousDailyValue !== 0
-        ? (todayValue - previousDailyValue) / previousDailyValue
-        : null
+    const previous = getDashboardPreviousDaily(dailyRates,currency,baseDate)
+    const dailyChange = getDashboardDailyChange(latestRow,previous,dataset)
     const percent52 =
       typeof todayValue === 'number' &&
       typeof low52 === 'number' &&

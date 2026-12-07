@@ -1,6 +1,8 @@
+import {createHash} from 'node:crypto'
 import type {ExchangeRateDataset,HanaComparisonQuote} from '../src/types/exchangeRate'
-import {fetchHanaRates} from './hana-rates'
-import {hanaComparison} from '../src/lib/hana-comparison'
+import {fetchHanaKrwComparisons,fetchHanaRates} from './hana-rates'
+import {hanaComparison,HANA_KRW_CURRENCIES,HANA_KRW_EFFECTIVE_FROM} from '../src/lib/hana-comparison'
+import {readSavedCountryOfficialPrice} from './currency-report/country-price-connection.js'
 export {HANA_EFFECTIVE_FROM} from '../src/lib/hana-comparison'
 
 // Only publicly released report dates are needed. Pagination must finish before collection.
@@ -40,4 +42,47 @@ export async function prepareHanaTransition(previous:ExchangeRateDataset,dates:s
  const transition={version:'hana-transition/1' as const,effectiveFrom,quotes}
  for(const q of quotes)if(!hanaComparison({hanaTransition:transition,fetchedAt:now()},q.currency,q.requestedDate))throw Error('hana_comparison_quote_invalid')
  return transition
+}
+
+export async function fetchCopTrm(from:string,through:string,fetchImpl=fetch,now=()=>new Date().toISOString()) {
+ const url=new URL('https://www.datos.gov.co/resource/32sa-8pi3.json')
+ url.search=new URLSearchParams({
+  $select:'valor,unidad,vigenciadesde,vigenciahasta',
+  $where:`vigenciahasta >= '${from}T00:00:00' and vigenciadesde <= '${through}T00:00:00'`,
+  $order:'vigenciadesde',$limit:'1001',
+ }).toString()
+ const response=await fetchImpl(url,{signal:AbortSignal.timeout(15000),redirect:'error'})
+ if(!response.ok)throw Error('cop_trm_http_'+response.status)
+ const raw=Buffer.from(await response.arrayBuffer()),capturedAt=now()
+ const rawSha256=createHash('sha256').update(raw).digest('hex')
+ const result=readSavedCountryOfficialPrice('COP',{url:url.href,httpStatus:200,capturedAt,
+  sha256:rawSha256,rawBase64:raw.toString('base64')},capturedAt)
+ return {capturedAt,rawSha256,observations:result.observations.map(({validFrom,validThrough,value})=>({validFrom,validThrough,value}))}
+}
+
+export async function prepareHanaKrwTransition(previous:ExchangeRateDataset,
+ transition:NonNullable<ExchangeRateDataset['hanaTransition']>,dates:string[],today:string,
+ collect=fetchHanaKrwComparisons,loadTrm=fetchCopTrm,now=()=>new Date().toISOString()) {
+ const effectiveFrom=HANA_KRW_EFFECTIVE_FROM
+ if(previous.hanaTransition?.krw&&previous.hanaTransition.krw.effectiveFrom!==effectiveFrom)throw Error('hana_krw_cutover_date_changed')
+ const quotes=structuredClone(previous.hanaTransition?.krw?.quotes??[])
+ const krw:NonNullable<typeof transition.krw>={effectiveFrom,quotes}
+ const probe=()=>({hanaTransition:{...transition,krw},fetchedAt:now()})
+ const requested=[...new Set(dates)].filter(date=>date<=today).sort()
+ if(requested.some(date=>!/^\d{4}-\d{2}-\d{2}$/.test(date)))throw Error('hana_krw_comparison_date_invalid')
+ for(const date of requested.filter(date=>date<effectiveFrom)){
+  if(HANA_KRW_CURRENCIES.every(currency=>hanaComparison(probe(),currency,date,'krw_cross')))continue
+  try{
+   for(const q of await collect(date)){
+    if(!quotes.some(old=>old.currency===q.currency&&old.requestedDate===date))quotes.push({...q,requestedDate:date})
+   }
+  }catch{
+   console.warn('Hana same-basis comparison unavailable for '+date)
+  }
+ }
+ for(const q of quotes)if(!hanaComparison(probe(),q.currency,q.requestedDate,'krw_cross'))throw Error('hana_krw_comparison_quote_invalid')
+ try{krw.copTrm=await loadTrm(requested[0]??today,today)}
+ catch{console.warn('COP certified TRM unavailable for movement corroboration')}
+ console.log(JSON.stringify({hanaKrwEffectiveFrom:effectiveFrom,bridgeQuotes:quotes.length,trmPeriods:krw.copTrm?.observations.length??0}))
+ return {...transition,krw}
 }

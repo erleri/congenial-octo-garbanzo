@@ -34,7 +34,8 @@ export function assertSharedPacket(packet) {
  const edition=packet.sharedReference.edition
  if(edition?.previous?.comparable){
   const prior=edition.previous
-  const q=hanaComparison({hanaTransition:packet.sharedReference.hanaTransition,fetchedAt:packet.marketData?.fetchedAt},packet.currency,prior.observedDate)
+  const q=hanaComparison({hanaTransition:packet.sharedReference.hanaTransition,fetchedAt:packet.marketData?.fetchedAt},packet.currency,prior.observedDate,
+   prior.comparable.source?.bankQuote?.kind==='krw_cross'?'krw_cross':undefined)
   if(!q||hash(q)!==hash(prior.comparable))throw Error('hana_published_comparison_required')
  }
  if(edition?.kind==='periodic_check'){
