@@ -10,8 +10,10 @@ import {prunePriceProvenance} from '../src/lib/price-provenance'
 import {referenceRowOrigin} from './currency-report/dashboard-reference-state.js'
 import {readDashboardPriceLineage} from './currency-report/shared-price-contract.js'
 import {referenceDigest as hash,verifyReferenceRecovery} from './dashboard-reference-recovery'
+import {hanaComparison,HANA_KRW_CURRENCIES,HANA_KRW_HISTORY_FROM,HANA_KRW_HISTORY_THROUGH,validHanaQuote} from '../src/lib/hana-comparison.js'
 
 type Archive=DashboardReferenceArchive
+type HanaCorrection=NonNullable<Archive['hanaBackfill']>['rows'][number]
 const date=(v:string)=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v
 const stamp=(v:string)=>typeof v==='string'&&/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(v)&&Number.isFinite(Date.parse(v))
 const dashboardDateFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'})
@@ -38,12 +40,62 @@ function rowMap(data:ExchangeRateDataset){
   for(const r of data.dailyRates){const k=key(r.date,r.currency,r.rateType);if(rows.has(k))throw Error('duplicate_daily_reference_row');rows.set(k,r)}
   return rows
 }
+const observed=(row:DailyRate|undefined):row is DailyRate&{value:number}=>
+  row?.source==='API'&&row.imputationMethod==='NONE'&&row.status==='ok'&&positive(row.value)
+function verifyHanaBackfill(archive:Archive,rows:Map<string,DailyRate>){
+  const receipt=archive.hanaBackfill,overrides=new Map<string,{before:number;after:number}>()
+  if(!receipt)return overrides
+  if(!stamp(receipt.appliedAt)||!/^[a-f0-9]{64}$/.test(receipt.priorDataVersion)
+    ||receipt.rows.length!==52)throw Error('hana_history_receipt_invalid')
+  for(const r of receipt.rows){
+    const previous=archive.sources[r.oldSourceId],source=archive.sources[r.sourceId]
+    if(r.date<HANA_KRW_HISTORY_FROM||r.date>HANA_KRW_HISTORY_THROUGH||!HANA_KRW_CURRENCIES.includes(r.currency)
+      ||previous?.bankQuote?.kind!=='initial'||source?.bankQuote?.kind!=='krw_cross'
+      ||!validHanaQuote(r.currency,r.date,r.oldLocal,previous)||!validHanaQuote(r.currency,r.date,r.local,source)
+      ||!positive(r.oldKrw)||!positive(r.usdKrw)||r.krw!==r.usdKrw/r.local
+      ||rows.get(key(r.date,'USD','KRW'))?.value!==r.usdKrw)throw Error('hana_history_receipt_row_invalid')
+    for(const [type,before,after] of [['LOCAL_PER_USD',r.oldLocal,r.local],['KRW',r.oldKrw,r.krw]] as const){
+      const id=key(r.date,r.currency,type),row=rows.get(id)
+      if(overrides.has(id)||!observed(row)||row.value!==after)throw Error('hana_history_receipt_result_invalid')
+      overrides.set(id,{before,after})
+    }
+  }
+  return overrides
+}
+function prepareHanaBackfill(archive:Archive,previous:ExchangeRateDataset,incoming:ExchangeRateDataset,now:string){
+  if(archive.hanaBackfill||incoming.hanaTransition?.krw?.effectiveFrom!==HANA_KRW_HISTORY_FROM
+    ||incoming.baseDate<HANA_KRW_HISTORY_THROUGH)return
+  const priorDataVersion=previous.coverage?.dataVersion
+  if(!priorDataVersion)throw Error('hana_history_prior_version_required')
+  const rows=rowMap(previous),corrections:HanaCorrection[]=[]
+  for(const old of rows.values()){
+    if(old.date<HANA_KRW_HISTORY_FROM||old.date>HANA_KRW_HISTORY_THROUGH||old.rateType!=='LOCAL_PER_USD'
+      ||!HANA_KRW_CURRENCIES.includes(old.currency)||!observed(old))continue
+    const next=hanaComparison(incoming,old.currency,old.date,'krw_cross'),oldSource=rawSource(previous,old)
+    const conversion=rows.get(key(old.date,old.currency,'KRW')),usd=rows.get(key(old.date,'USD','KRW'))
+    if(!next||next.date!==old.date||!observed(conversion)||!observed(usd)
+      ||oldSource?.bankQuote?.kind!=='initial')throw Error('hana_history_comparison_incomplete:'+old.currency+':'+old.date)
+    corrections.push({date:old.date,currency:old.currency,oldLocal:old.value,oldKrw:conversion.value,
+      local:next.value,krw:usd.value/next.value,usdKrw:usd.value,
+      oldSourceId:sourceId(archive,oldSource)!,sourceId:sourceId(archive,next.source)!})
+  }
+  if(corrections.length!==52||HANA_KRW_CURRENCIES.some(currency=>corrections.filter(r=>r.currency===currency).length!==13)){
+    throw Error('hana_history_scope_mismatch')
+  }
+  archive.hanaBackfill={appliedAt:now,priorDataVersion,rows:corrections}
+}
 export function validateReferenceArchive(data:ExchangeRateDataset,requireFull=false):void {
   const a=data.referenceArchive;if(!a)return
   const {digest,...b}=a
   if(a.version!=='dashboard-reference-archive/1'||!['full','window'].includes(a.scope)||requireFull&&a.scope!=='full'
     ||!Array.isArray(a.entries)||a.entries.length>100000||!Array.isArray(a.revisionOffers)||a.revisionOffers.length>1000000||digest!==hash(b))throw Error('reference_archive_integrity_invalid')
   const rows=rowMap(data),keys=new Set<string>(),ids=new Set<string>()
+  const overrides=verifyHanaBackfill(a,rows)
+  for(const r of a.hanaBackfill?.rows??[]){
+    const lineage=data.priceProvenance?.quotesByDate[r.date]?.[r.currency]
+    if(lineage?.sourceId!==r.sourceId||lineage.value!==r.local
+      ||hash(data.priceProvenance?.sources[r.sourceId])!==hash(a.sources[r.sourceId]))throw Error('hana_history_provenance_changed')
+  }
   for(const [id,receipt] of Object.entries(a.recoveries??{})){
     verifyReferenceRecovery(receipt)
     if(id!==receipt.id)throw Error('reference_recovery_identity_invalid')
@@ -61,8 +113,9 @@ export function validateReferenceArchive(data:ExchangeRateDataset,requireFull=fa
     ids.add(e.id)
     for(const [currency,type,value] of e.rows){
       const k=key(e.date,currency,type),r=rows.get(k)
+      const override=overrides.get(k)
       if(!CURRENCIES.includes(currency)||!['LOCAL_PER_USD','KRW'].includes(type)||!positive(value)||keys.has(k)
-        ||r?.value!==value||r.source!=='API'||r.imputationMethod!=='NONE'||r.status!=='ok')throw Error('saved_reference_selection_changed')
+        ||override&&override.before!==value||!observed(r)||r.value!==(override?.after??value))throw Error('saved_reference_selection_changed')
       keys.add(k)
       const sid=e.sourceIds[currency]
       if(type==='LOCAL_PER_USD'&&sid!=null&&!a.sources[sid])throw Error('reference_archive_source_missing')
@@ -77,6 +130,7 @@ export function validateReferenceArchive(data:ExchangeRateDataset,requireFull=fa
 }
 function captureSelections(archive:Archive,data:ExchangeRateDataset,now:string,basis:Archive['entries'][number]['basis']) {
   const existing=new Set(archive.entries.flatMap(e=>e.rows.map(([c,t])=>key(e.date,c,t)))),groups=new Map<string,DailyRate[]>()
+  for(const r of archive.hanaBackfill?.rows??[])for(const t of ['LOCAL_PER_USD','KRW'])existing.add(key(r.date,r.currency,t))
   for(const currency of CURRENCIES)for(const type of ['LOCAL_PER_USD','KRW'] as const){
     const selected=data.dailyRates.find(r=>r.date===data.baseDate&&r.currency===currency&&r.rateType===type)
     const origin=referenceRowOrigin(data.dailyRates,selected) as DailyRate|null
@@ -104,6 +158,7 @@ export function retainDashboardReferences(incoming:ExchangeRateDataset,previous:
   }
   const archive:Archive=previous.referenceArchive?structuredClone(previous.referenceArchive):{version:'dashboard-reference-archive/1',scope:'full',entries:[],sources:{},revisionOffers:[],digest:''}
   if(!previous.referenceArchive)captureSelections(archive,previous,now,'legacy_dataset_bootstrap')
+  prepareHanaBackfill(archive,previous,incoming,now)
   if(!Array.isArray(recoveries)||recoveries.length>100||new Set(recoveries.map(r=>r.id)).size!==recoveries.length)throw Error('invalid_reference_recovery_set')
   for(const receipt of recoveries){
     verifyReferenceRecovery(receipt)
@@ -131,12 +186,13 @@ export function retainDashboardReferences(incoming:ExchangeRateDataset,previous:
   }
   const freshRows=rowMap(incoming),rows=new Map(freshRows),offers=new Set(archive.revisionOffers.map(r=>r.id))
   const provenance:FxPriceProvenance=structuredClone(incoming.priceProvenance??{version:'fx-price-provenance/1',sources:{},quotesByDate:{},selectionAudit:{}})
+  const historicalKeys=new Set((archive.hanaBackfill?.rows??[]).flatMap(r=>['LOCAL_PER_USD','KRW'].map(t=>key(r.date,r.currency,t))))
   let retainedRows=0,newOffers=0
   const lockedKeys=new Set<string>(),lockedDays=new Set<string>()
   for(const e of archive.entries)for(const [currency,type,value] of e.rows){
     const k=key(e.date,currency,type),offered=freshRows.get(k),offeredValue=positive(offered?.value)?offered.value:null
     const source=type==='LOCAL_PER_USD'&&offered?rawSource(incoming,offered):null
-    if(offeredValue!==value){
+    if(offeredValue!==value&&!historicalKeys.has(k)){
       const r:Archive['revisionOffers'][number]={id:'',date:e.date,currency,rateType:type,selectedValue:value,offeredValue,
         offeredIdentity:sourceIdentity(source),offeredSourceId:null,firstSeenAt:now}
       r.id=offerId(r)
@@ -157,6 +213,15 @@ export function retainDashboardReferences(incoming:ExchangeRateDataset,previous:
     const ready=local?.source==='API'&&local.imputationMethod==='NONE'&&positive(local.value)&&usd?.source==='API'&&usd.imputationMethod==='NONE'&&positive(usd.value)
     rows.set(key(r.date,r.currency,'KRW'),{...r,value:ready?usd.value!/local.value!:null,status:ready?'ok':'empty'})
   }
+  for(const r of archive.hanaBackfill?.rows??[]){
+    for(const [currency,type,value] of [[r.currency,'LOCAL_PER_USD',r.local],[r.currency,'KRW',r.krw],['USD','KRW',r.usdKrw]] as const){
+      const id=key(r.date,currency,type),original=rows.get(id)
+      if(!original)throw Error('hana_history_row_missing')
+      rows.set(id,{...original,value,status:'ok',source:'API',imputationMethod:'NONE'})
+    }
+    provenance.sources[r.sourceId]=structuredClone(archive.sources[r.sourceId])
+    ;(provenance.quotesByDate[r.date]??={})[r.currency]={sourceId:r.sourceId,value:r.local}
+  }
   // Existing FFILL semantics are reapplied after restoring their real origins.
   // A carried holiday value is not minted as a new observed quote.
   const observed=[...rows.values()].map(r=>r.source==='IMPUTED'&&r.imputationMethod==='FFILL'
@@ -171,5 +236,5 @@ export function retainDashboardReferences(incoming:ExchangeRateDataset,previous:
   validateReferenceArchive(dataset,true)
   return {dataset,review:{retainedRows,newRevisionOffers:newOffers,totalRevisionOffers:archive.revisionOffers.length,
     entries:archive.entries.length,unknownSourceSelections:archive.entries.reduce((n,e)=>n+e.rows.filter(([c,t])=>t==='LOCAL_PER_USD'&&e.sourceIds[c]==null).length,0),
-    recoveryReceipts:Object.keys(archive.recoveries??{}).length,numericCorrectionsApplied:0,sourceDatesAreLocalCloses:false}}
+    recoveryReceipts:Object.keys(archive.recoveries??{}).length,numericCorrectionsApplied:previous.referenceArchive?.hanaBackfill?0:(archive.hanaBackfill?.rows.length??0),sourceDatesAreLocalCloses:false}}
 }

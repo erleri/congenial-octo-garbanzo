@@ -1,7 +1,8 @@
-// Build-derived previews; source workbook JSON remains untouched and old URLs survive.
+// Derive previews and the full download from the same published FX dataset.
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import {createHash} from 'node:crypto'
+import {buildRawSheets} from '../src/lib/raw-sheets.ts'
 export function buildRawSheetAssets(data){
  if(!Array.isArray(data?.rawSheets)||!data.rawSheets.length||new Set(data.rawSheets.map(s=>s.name)).size!==data.rawSheets.length)throw Error('invalid_raw_sheets')
  const compact=JSON.stringify(data),sourceHash=createHash('sha256').update(compact).digest('hex')
@@ -15,17 +16,20 @@ export function buildRawSheetAssets(data){
 export function rawSheetAssetsPlugin(){
  let config,assets,cachedMtime
  const load=async()=>{
-  const source=path.resolve(config.root,'public/raw-sheets.json'),stat=await fs.stat(source)
-  if(!assets||stat.mtimeMs!==cachedMtime){assets=buildRawSheetAssets(JSON.parse(await fs.readFile(source,'utf8')));cachedMtime=stat.mtimeMs}
+  const source=path.resolve(config.root,'data/fx-full-history.json'),stat=await fs.stat(source)
+  if(!assets||stat.mtimeMs!==cachedMtime){
+   const data=JSON.parse(await fs.readFile(source,'utf8'))
+   assets=buildRawSheetAssets({rawSheets:buildRawSheets(data)});cachedMtime=stat.mtimeMs
+  }
   return assets
  }
  return {name:'raw-sheet-derived-previews',configResolved(c){config=c},
   configureServer(server){server.middlewares.use(async(req,res,next)=>{
    const url=new URL(req.url??'/','http://127.0.0.1')
-   if(url.pathname!=='/raw-sheets-index.json'&&!url.pathname.startsWith('/raw-sheet-previews/')){next();return}
+   if(url.pathname!=='/raw-sheets.json'&&url.pathname!=='/raw-sheets-index.json'&&!url.pathname.startsWith('/raw-sheet-previews/')){next();return}
    if(req.method!=='GET'&&req.method!=='HEAD'){res.statusCode=405;res.end();return}
-   try{const a=await load(),body=url.pathname==='/raw-sheets-index.json'?JSON.stringify(a.catalog):a.previews.find(p=>p.url===url.pathname)?.body
-    res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control',url.pathname==='/raw-sheets-index.json'?'no-store':'public, max-age=31536000, immutable')
+   try{const a=await load(),body=url.pathname==='/raw-sheets.json'?a.compact:url.pathname==='/raw-sheets-index.json'?JSON.stringify(a.catalog):a.previews.find(p=>p.url===url.pathname)?.body
+    res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control',url.pathname.startsWith('/raw-sheet-previews/')?'public, max-age=31536000, immutable':'no-store')
     if(body===undefined){res.statusCode=404;res.end('{}');return}
     res.setHeader('Content-Length',Buffer.byteLength(body));res.end(req.method==='HEAD'?undefined:body)
    }catch{res.statusCode=503;res.end('{"error":"raw_preview_unavailable"}')}

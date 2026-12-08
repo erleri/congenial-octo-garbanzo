@@ -11,6 +11,10 @@ export function recoverySyncRows(dataset) {
    origins.set(key,row.value)
   }
  }
+ for(const row of dataset.referenceArchive?.hanaBackfill?.rows??[]){
+  origins.set(dailySyncKey({...row,rateType:'LOCAL_PER_USD'}),row.local)
+  origins.set(dailySyncKey({...row,rateType:'KRW'}),row.krw)
+ }
  if(!origins.size)return {daily:[],monthly:[]}
  const groups=new Map(),daily=[],months=new Set(),seen=new Set()
  for(const row of dataset.dailyRates){const group=`${row.currency}|${row.rateType}`;if(!groups.has(group))groups.set(group,[]);groups.get(group).push(row)}

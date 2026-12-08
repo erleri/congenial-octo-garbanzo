@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto'
 import type {ExchangeRateDataset,HanaComparisonQuote} from '../src/types/exchangeRate'
 import {fetchHanaKrwComparisons,fetchHanaRates} from './hana-rates'
-import {hanaComparison,HANA_KRW_CURRENCIES,HANA_KRW_EFFECTIVE_FROM} from '../src/lib/hana-comparison'
+import {hanaComparison,HANA_KRW_CURRENCIES,HANA_KRW_EFFECTIVE_FROM,HANA_KRW_HISTORY_FROM} from '../src/lib/hana-comparison'
 import {readSavedCountryOfficialPrice} from './currency-report/country-price-connection.js'
 export {HANA_EFFECTIVE_FROM} from '../src/lib/hana-comparison'
 
@@ -63,14 +63,15 @@ export async function fetchCopTrm(from:string,through:string,fetchImpl=fetch,now
 export async function prepareHanaKrwTransition(previous:ExchangeRateDataset,
  transition:NonNullable<ExchangeRateDataset['hanaTransition']>,dates:string[],today:string,
  collect=fetchHanaKrwComparisons,loadTrm=fetchCopTrm,now=()=>new Date().toISOString()) {
- const effectiveFrom=HANA_KRW_EFFECTIVE_FROM
- if(previous.hanaTransition?.krw&&previous.hanaTransition.krw.effectiveFrom!==effectiveFrom)throw Error('hana_krw_cutover_date_changed')
+ const effectiveFrom=HANA_KRW_HISTORY_FROM
+ const previousStart=previous.hanaTransition?.krw?.effectiveFrom
+ if(previousStart&&previousStart!==HANA_KRW_EFFECTIVE_FROM&&previousStart!==effectiveFrom)throw Error('hana_krw_cutover_date_changed')
  const quotes=structuredClone(previous.hanaTransition?.krw?.quotes??[])
  const krw:NonNullable<typeof transition.krw>={effectiveFrom,quotes}
  const probe=()=>({hanaTransition:{...transition,krw},fetchedAt:now()})
  const requested=[...new Set(dates)].filter(date=>date<=today).sort()
  if(requested.some(date=>!/^\d{4}-\d{2}-\d{2}$/.test(date)))throw Error('hana_krw_comparison_date_invalid')
- for(const date of requested.filter(date=>date<effectiveFrom)){
+ for(const date of requested.filter(date=>date<HANA_KRW_EFFECTIVE_FROM)){
   if(HANA_KRW_CURRENCIES.every(currency=>hanaComparison(probe(),currency,date,'krw_cross')))continue
   try{
    for(const q of await collect(date)){
