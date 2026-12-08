@@ -173,6 +173,11 @@ export interface DashboardReferenceArchive {
   }>
   sources: Record<string, FxPriceSource>
   recoveries?: Record<string, DashboardReferenceRecovery>
+  hanaBackfill?: {
+    appliedAt:string
+    priorDataVersion:string
+    rows:Array<{date:string;currency:CurrencyCode;oldLocal:number;oldKrw:number;local:number;krw:number;usdKrw:number;oldSourceId:string;sourceId:string}>
+  }
   revisionOffers: Array<{
     id: string
     date: string

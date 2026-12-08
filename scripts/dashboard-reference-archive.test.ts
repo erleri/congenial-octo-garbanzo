@@ -4,6 +4,7 @@ import {retainDashboardReferences,validateReferenceArchive} from './dashboard-re
 import {buildDatasetFiles} from './dataset-files'
 import {readDashboardPriceLineage} from './currency-report/shared-price-contract.js'
 import type {DailyRate,ExchangeRateDataset,FxPriceSource} from '../src/types/exchangeRate'
+import {recoverySyncRows} from './fx-recovery-sync.js'
 
 // Synthetic vendor editions test storage/calculation contracts, not actual rates.
 const currencies=['BRL','MXN','COP','PEN','CLP','ARS','USD'] as const
@@ -32,6 +33,43 @@ function dataset(baseDate:string,days:Record<string,number>,withSources=true):Ex
 const value=(data:ExchangeRateDataset,day:string,currency='BRL',type='LOCAL_PER_USD')=>data.dailyRates.find(r=>r.date===day&&r.currency===currency&&r.rateType===type)?.value
 
 describe('adopted dashboard reference archive',()=>{
+ it('applies the bounded Hana correction once and includes corrected history in subsequent incremental syncs',()=>{
+  const observedDates=Array.from({length:19},(_,i)=>new Date(Date.UTC(2026,10,19+i))).filter(d=>d.getUTCDay()>0&&d.getUTCDay()<6)
+   .map(d=>d.toISOString().slice(0,10))
+  const selected=['BRL','MXN','CLP','COP'] as const
+  const old=dataset('2026-12-07',Object.fromEntries([...observedDates,'2026-11-21'].map(day=>[day,5])))
+  const quotes=[]
+  for(const day of observedDates)for(const currency of selected){
+   const oldSource:FxPriceSource={...source('frankfurter_v1',day),provider:'hana_bank',
+    endpoint:'https://www.kebhana.com/cms/rate/wpfxd651_01i_01.do',providerTimeZone:'Asia/Seoul',
+    bankQuote:{kind:'initial',rawValue:'0.2',unit:'USD_per_local',bulletin:1}}
+   const oldId=day+currency
+   old.priceProvenance!.quotesByDate[day][currency]={sourceId:oldId,value:5}
+   old.priceProvenance!.sources[oldId]=oldSource
+   quotes.push({currency,requestedDate:day,date:day,value:6,source:{...oldSource,
+    bankQuote:{kind:'krw_cross' as const,rawValue:'250',unit:'KRW_per_local' as const,bulletin:1 as const,usdKrw:'1500'}}})
+  }
+  old.dailyRates=old.dailyRates.map(r=>r.date==='2026-11-21'?{...r,source:'IMPUTED',imputationMethod:'FFILL'}:r)
+  const prior=buildDatasetFiles(retainDashboardReferences(old,old,'2026-12-07T06:00:00Z').dataset).fullDataset
+  const transition={version:'hana-transition/1' as const,effectiveFrom:'2026-11-19',quotes:[],
+   krw:{effectiveFrom:'2026-11-19',quotes}}
+  const incoming={...prior,hanaTransition:transition}
+  const result=retainDashboardReferences(incoming,prior,'2026-12-07T06:30:00Z')
+  expect(result.review.numericCorrectionsApplied).toBe(52)
+  expect(value(result.dataset,'2026-11-19')).toBe(6)
+  expect(value(result.dataset,'2026-11-21','BRL','KRW')).toBe(250)
+  expect(value(result.dataset,'2026-11-21','PEN')).toBe(5)
+  expect(prior.referenceArchive!.entries.every(e=>result.dataset.referenceArchive!.entries.some(x=>x.id===e.id))).toBe(true)
+  expect(result.dataset.referenceArchive!.hanaBackfill!.rows[0].oldLocal).toBe(5)
+  const sync=recoverySyncRows(result.dataset)
+  expect(sync.daily.some(r=>r.date==='2026-11-21'&&r.currency==='BRL'&&r.value===6)).toBe(true)
+  expect(sync.monthly.some(r=>r.year===2026&&r.month===11&&r.currency==='BRL'&&r.value===6)).toBe(true)
+  const again=retainDashboardReferences(result.dataset,buildDatasetFiles(result.dataset).fullDataset,'2026-12-07T07:00:00Z')
+  expect(again.review.numericCorrectionsApplied).toBe(0)
+  expect(again.dataset.referenceArchive!.hanaBackfill).toEqual(result.dataset.referenceArchive!.hanaBackfill)
+  expect(()=>retainDashboardReferences({...incoming,hanaTransition:{...transition,krw:{...transition.krw,quotes:quotes.slice(1)}}},
+   prior,'2026-12-07T06:30:00Z')).toThrow('hana_history_comparison_incomplete')
+ })
  it('accepts the new Seoul date before UTC midnight while rejecting future dates and timestamps',()=>{
   const previous=dataset('2026-12-01',{'2026-12-01':5.57})
   const incoming={...dataset('2026-12-02',{'2026-12-02':5.55}),fetchedAt:'2026-12-01T15:01:00Z'}

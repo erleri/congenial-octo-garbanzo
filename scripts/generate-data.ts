@@ -11,7 +11,7 @@ import {dashboardReferenceDate,retainDashboardReferences} from './dashboard-refe
 import {verifyReferenceRecovery} from './dashboard-reference-recovery'
 import {publishedHanaComparisonDates,prepareHanaTransition,prepareHanaKrwTransition,HANA_EFFECTIVE_FROM} from './hana-transition'
 import {fetchHanaRates, type HanaQuote} from './hana-rates'
-import {HANA_KRW_CURRENCIES,HANA_KRW_EFFECTIVE_FROM} from '../src/lib/hana-comparison'
+import {HANA_KRW_CURRENCIES,HANA_KRW_EFFECTIVE_FROM,HANA_KRW_HISTORY_FROM,HANA_KRW_HISTORY_THROUGH} from '../src/lib/hana-comparison'
 
 type RepoSupplementalCache = {
   fetchedAt: string
@@ -114,8 +114,11 @@ async function main() {
     const oldTransition=await prepareHanaTransition(previousDataset,[...publishedDates.filter(date=>date<effectiveFrom),
       ...previousDates.slice(-1),...(previousDataset.hanaTransition?[]:[dayBefore])],effectiveFrom)
     const beforeKrwCutover=new Date(Date.parse(HANA_KRW_EFFECTIVE_FROM+'T00:00:00Z')-86400000).toISOString().slice(0,10)
+    const historicalDates=previousDataset.dailyRates.filter((r:{date:string;currency:string;rateType:string;imputationMethod:string})=>
+      r.date>=HANA_KRW_HISTORY_FROM&&r.date<=HANA_KRW_HISTORY_THROUGH&&r.currency==='BRL'
+      &&r.rateType==='LOCAL_PER_USD'&&r.imputationMethod==='NONE').map((r:{date:string})=>r.date)
     const transition=await prepareHanaKrwTransition(previousDataset,oldTransition,
-      [...publishedDates,dayBefore,previousDataset.baseDate,beforeKrwCutover],today)
+      [...publishedDates,dayBefore,previousDataset.baseDate,beforeKrwCutover,...historicalDates],today)
     hanaReference = {effectiveFrom,quotes,transition}
     console.log('Hana reference collection: '+JSON.stringify(quotes.slice(-6).map(q=>({currency:q.currency,date:q.date,value:q.value,kind:q.source.bankQuote?.kind}))))
   }

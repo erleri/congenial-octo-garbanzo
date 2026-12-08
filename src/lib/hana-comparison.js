@@ -1,6 +1,8 @@
 // Comparable quotes are separate from the immutable values in older reports.
 export const HANA_EFFECTIVE_FROM='2026-11-19'
 export const HANA_KRW_EFFECTIVE_FROM='2026-12-08'
+export const HANA_KRW_HISTORY_FROM=HANA_EFFECTIVE_FROM
+export const HANA_KRW_HISTORY_THROUGH='2026-12-07'
 export const HANA_KRW_CURRENCIES=Object.freeze(['BRL','MXN','CLP','COP'])
 const number=raw=>typeof raw==='string'&&/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(raw)?Number(raw.replaceAll(',','')):NaN
 export function validHanaQuote(currency,date,value,s) {
