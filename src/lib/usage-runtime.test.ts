@@ -10,6 +10,18 @@ async function setup(search='?entry=email'){
  return await import('./usage')
 }
 afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs()})
+it('writes comparison visits and evidence opens once each using separate public dimensions',async()=>{
+ const u=await setup(),{parseFxNavigation}=await import('./fxNavigation')
+ location.hash='#trends?view=comparison&currency=COP'
+ await u.recordPageUsage(parseFxNavigation(location.hash))
+ await u.recordPageUsage(parseFxNavigation(location.hash))
+ location.hash='#report/COP/2026-12-08'
+ const evidence={event:'evidence_open' as const,screen:'reports' as const,currency:'COP' as const,reportId:'COP-2026-12-08-1'}
+ await u.recordUsage(evidence);await u.recordUsage(evidence)
+ expect(mocks.rpc.mock.calls.map(c=>c[1].p_event)).toEqual(['page_view','email_entry','evidence_open'])
+ expect(mocks.rpc.mock.calls[0][1]).toMatchObject({p_screen:'trends',p_view:'comparison',p_currency:'COP',p_entry_source:'email'})
+ expect(mocks.rpc.mock.calls[2][1]).toMatchObject({p_screen:'reports',p_report_id:evidence.reportId,p_entry_source:'email'})
+})
 it('does not consume a visit while logged in; logout records once and email entry once',async()=>{
  const u=await setup(),{initialFxNavigation:n}=await import('./fxNavigation')
  mocks.getSession.mockResolvedValue({data:{session:{user:{}}},error:null})
