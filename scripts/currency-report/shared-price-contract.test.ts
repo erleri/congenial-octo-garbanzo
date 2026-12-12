@@ -1,4 +1,5 @@
 import {describe,it,expect} from 'vitest'
+import {dashboardReferenceState} from './dashboard-reference-state.js'
 import {buildSharedDashboardPriceSnapshot,assessSharedReportContract,COUNTRY_REPORT_PROFILES,
  REPORT_REFERENCE_POLICY} from './shared-price-contract.js'
 
@@ -7,6 +8,20 @@ const input=()=>({asOf:'2026-10-28T12:00:00Z',currency:'CLP',dataset:{baseDate:'
  dailyRates:[row('2026-10-26',990),row('2026-10-27',1000),row('2026-10-28',1020)]}})
 
 describe('Shared dashboard/report price contract',()=>{
+ it('accepts a saved Seoul date just after midnight and still rejects it before midnight',()=>{
+  const data=input()
+  data.asOf='2026-10-27T15:15:17Z'
+  data.dataset.fetchedAt='2026-10-27T15:12:14Z'
+  expect(dashboardReferenceState(data.dataset,data.currency,data.asOf)).toMatchObject({
+   referenceDate:'2026-10-28',status:'usable_reference',
+  })
+  const accepted=buildSharedDashboardPriceSnapshot(data)
+  expect(accepted).toMatchObject({baseDate:'2026-10-28',changePct:2,numericStatus:'pass'})
+  expect(buildSharedDashboardPriceSnapshot({...data,asOf:'2026-10-28T00:15:17+09:00'})).toEqual(accepted)
+  expect(()=>buildSharedDashboardPriceSnapshot({...data,asOf:'2026-10-27T14:59:59Z'})).toThrow('shared_dashboard_dataset_required')
+  const lateCollection=buildSharedDashboardPriceSnapshot({...data,asOf:'2026-10-27T15:01:00Z'})
+  expect(lateCollection.numericHolds).toContain('dataset_collection_time_unverified')
+ })
  it('uses stored current and previous prices, exact calculation and frozen hash without manufacturing a market close',()=>{
   const data=input(),before=structuredClone(data),a=buildSharedDashboardPriceSnapshot(data)
   expect(a).toMatchObject({baseDate:'2026-10-28',current:{value:1020},previous:{value:1000,date:'2026-10-27'},

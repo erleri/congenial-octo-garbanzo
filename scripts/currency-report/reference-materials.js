@@ -14,6 +14,7 @@ import {projectSourceAttributions} from './source-attributions.js'
 import {SHARED_REPORT_RULE_VERSION,REPORT_REFERENCE_POLICY} from './shared-price-contract.js'
 import {selectReferenceMaterialConnection} from './material-selection.js'
 import {referenceMaterialHolds} from './reference-material-state.js'
+import {dashboardReferenceDate} from '../../src/lib/reference-freshness.js'
 
 export const REFERENCE_MATERIAL_VERSION='reference-materials/2'
 export const REFERENCE_MATERIAL_REVIEW_VERSION='reference-material-review/1'
@@ -79,7 +80,7 @@ export function reconnectReferenceMaterials({input,kind,snapshot,commentaryDate,
  const packet=input?.packet
  if(snapshot?.ruleVersion!==SHARED_REPORT_RULE_VERSION||snapshot.referenceBasis?.version!==REPORT_REFERENCE_POLICY.version
   ||packet?.currency!==snapshot.currency||!validDate(commentaryDate)||commentaryDate>asOf.slice(0,10)
-  ||!timed(asOf)||snapshot.baseDate>asOf.slice(0,10)||!validDate(packet.baseDate)||packet.baseDate>asOf.slice(0,10)
+  ||!timed(asOf)||snapshot.baseDate>dashboardReferenceDate(Date.parse(asOf))||!validDate(packet.baseDate)||packet.baseDate>asOf.slice(0,10)
   ||!Array.isArray(packet.evidence)||!packet.evidence.length||packet.evidence.length>8)throw new Error('shared_material_context_required')
  const inputBinding=fingerprint(input),scopes=projectEvidenceScopes(packet,undefined,{required:true})
  const selected=roleSelections(input,kind,scopes)

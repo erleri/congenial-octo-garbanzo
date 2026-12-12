@@ -1,7 +1,7 @@
 // Inherit the stored dashboard selection and its FFILL result. Never fetch a
 // replacement quote or manufacture a local session/holiday from this contract.
 import {getDashboardDaily} from '../../src/lib/dashboard-price.js'
-import {DEFAULT_FRESHNESS_CALENDAR,elapsedBusinessDays,freshnessReferenceDate} from '../../src/lib/reference-freshness.js'
+import {dashboardReferenceDate,DEFAULT_FRESHNESS_CALENDAR,elapsedBusinessDays,freshnessReferenceDate} from '../../src/lib/reference-freshness.js'
 export function referenceRowOrigin(series,row) {
  if(!row||!Number.isFinite(row.value)||row.value<=0||row.status!=='ok')return null
  if(row.source==='API'&&row.imputationMethod==='NONE')return row
@@ -21,7 +21,7 @@ export function dashboardReferenceState(dataset,currency,asOf) {
  const origin=referenceRowOrigin(dataset.dailyRates,row),now=Date.parse(asOf)
  const expected=freshnessReferenceDate(now),age=origin?elapsedBusinessDays(origin.date,expected):null
  const fetched=Date.parse(dataset.fetchedAt)
- const valid=!!origin&&Number.isFinite(fetched)&&fetched<=now&&dataset.baseDate<=asOf.slice(0,10)
+ const valid=!!origin&&Number.isFinite(fetched)&&fetched<=now&&dataset.baseDate<=dashboardReferenceDate(now)
  const status=!valid?'invalid':age!==null&&age>DEFAULT_FRESHNESS_CALENDAR.maxBusinessDays?'late':'usable_reference'
  return {version:'dashboard-reference-state/1',status,referenceDate:dataset.baseDate,
   originDate:origin?.date??null,carried:row?.imputationMethod==='FFILL',businessDayAge:age,
