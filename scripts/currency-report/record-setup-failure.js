@@ -1,12 +1,12 @@
 import fs from 'node:fs/promises'
 import {pathToFileURL} from 'node:url'
 
-// Only the dedicated report job calls this fallback, after checkout but before
-// the worker can register an attempt. It has no model or email credentials.
+// The separate administrator job observes worker failure even if the original
+// job cannot run its own recorder. The database preserves terminal observations.
 export async function recordReportSetupFailure(env=process.env,fetchImpl=fetch){
  const runId=env.GITHUB_RUN_ID
  const attempt=env.GITHUB_RUN_ATTEMPT
- const lane=env.GITHUB_WORKFLOW==='Daily Dashboard Email'?'daily':'followup'
+ const lane=env.GITHUB_WORKFLOW==='Daily Dashboard Email'?'daily':env.FX_FAILED_REPORT_ACTION==='execute-saved-review'?'saved_review':'followup'
  if(env.GITHUB_ACTIONS!=='true'||env.GITHUB_REPOSITORY!=='erleri/congenial-octo-garbanzo'
   ||env.GITHUB_REF!=='refs/heads/main'||!/^\d{1,15}$/.test(runId??'')||!/^\d{1,6}$/.test(attempt??''))return false
  const url=new URL(env.VITE_SUPABASE_URL)
@@ -20,7 +20,7 @@ export async function recordReportSetupFailure(env=process.env,fetchImpl=fetch){
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const recorded=await recordReportSetupFailure().catch(()=>false)
- const text=recorded?'Report setup failure was forwarded to administrator status.':'Report setup failed and the status endpoint did not confirm receipt.'
+ const text=recorded?'Report failure fallback checked administrator status.':'Report job failed and the status endpoint did not confirm receipt.'
  console[recorded?'log':'error'](text)
  if(process.env.GITHUB_STEP_SUMMARY)await fs.appendFile(process.env.GITHUB_STEP_SUMMARY,`\n### Currency report: setup failure\n\n${text}\n`).catch(()=>{})
  if(!recorded)process.exitCode=1

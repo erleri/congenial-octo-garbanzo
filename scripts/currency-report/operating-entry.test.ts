@@ -20,6 +20,15 @@ it('records a workflow failure before a batch exists and masks external messages
  expect(JSON.stringify(log.mock.calls)).not.toContain(secret)
 })
 
+it('does not report a missing operating policy as a confirmed recovery',async()=>{
+ const f=await operatingFixture()
+ vi.mocked(loadOperationalFxDataset).mockResolvedValueOnce(f.dataset)
+ const observe=vi.fn()
+ await runObservedOperatingEntry({action:'execute',workspace:process.cwd(),store:{operatingPolicy:async()=>null},env:{
+  GITHUB_ACTIONS:'true',GITHUB_RUN_ID:'48810441907',GITHUB_RUN_ATTEMPT:'2'},observe,log:vi.fn()})
+ expect(observe.mock.calls.at(-1)?.[0]).toMatchObject({status:'waiting',stage:'load_policy'})
+})
+
 vi.mock('../load-fx-dataset.js',()=>({loadOperationalFxDataset:vi.fn()}))
 
 it('plans through the workflow entry using the shared FX loader without a local manifest, model key or sender',async()=>{

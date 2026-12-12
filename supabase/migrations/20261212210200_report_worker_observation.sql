@@ -1,7 +1,7 @@
 begin;
 
 create table app_private.currency_report_worker_health (
- lane text primary key check (lane in ('daily','followup')),
+ lane text primary key check (lane in ('daily','followup','saved_review')),
  run_id bigint not null,
  attempt integer not null,
  status text not null,
@@ -30,13 +30,14 @@ declare
  job_code text:=p_event->>'code';
  incident_reason text;
  stored boolean;
+ stages text[]:=array['startup','configuration','connect','load_fx','load_policy','reconcile','collect','restore','freeze','process','saved_review'];
 begin
- if lane_name is null or lane_name not in ('daily','followup')
+ if lane_name is null or lane_name not in ('daily','followup','saved_review')
   or job_number is null or job_number not between 1 and 999999999999999
   or job_attempt is null or job_attempt not between 1 and 999999
-  or job_status is null or job_status not in ('running','finished','attention','failed')
-  or job_stage is null or job_stage not in ('startup','configuration','connect','load_fx','saved_review','load_policy','reconcile','collect','restore','freeze','process')
-  or (job_code is null)<>(job_status in ('running','finished'))
+  or job_status is null or job_status not in ('running','finished','waiting','attention','failed')
+  or job_stage is null or not (job_stage=any(stages))
+  or (job_code is null)<>(job_status in ('running','finished','waiting'))
   or (job_code is not null and job_code not in ('failure','action_required','unexpected_error','database_unavailable','database_operation_failed',
        'input_file_unavailable','missing_service_key','invalid_store_destination','input_invalid','setup_failed'))
  then raise exception 'invalid report worker event' using errcode='22023';end if;
@@ -56,7 +57,8 @@ begin
  if job_status='finished' then
   update app_private.currency_report_storage_incidents
    set active=false,resolved_at=now(),last_seen=now(),revision=revision+1
-   where stage='worker' and active and split_part(reason,':',1)=lane_name;
+   where stage='worker' and active and split_part(reason,':',1)=lane_name
+    and array_position(stages,split_part(reason,':',2))<=array_position(stages,job_stage);
  elsif job_status='failed' then
   incident_reason:=lane_name||':'||job_stage||':'||job_code;
   insert into app_private.currency_report_storage_incidents as i (id,stage,reason,stats)
@@ -88,7 +90,7 @@ language sql stable security invoker set search_path='' as $$select app_private.
 revoke all on function public.currency_report_worker_status() from public,anon,service_role;
 grant execute on function public.currency_report_worker_status() to authenticated;
 
-create or replace function app_private.currency_report_review_items()
+create or replace function app_private.currency_report_review_items_before_recovery()
 returns table(kind text,id text,version text,currency text,base_date date,title text,summary text,reason text,created_at timestamptz,target_id text)
 language sql stable security invoker set search_path='' as $$
  select * from app_private.currency_report_review_items_before_storage()

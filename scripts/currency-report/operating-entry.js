@@ -7,7 +7,7 @@ import path from 'node:path'
 import {parseArgs} from 'node:util'
 import {pathToFileURL} from 'node:url'
 import {loadOperationalFxDataset} from '../load-fx-dataset.js'
-import {assertRuntimeDestination,createRuntimeStore,RuntimeStoreError} from './runtime-store.js'
+import {createRuntimeStore,RuntimeStoreError} from './runtime-store.js'
 import {operatingPolicyDraft,assertOperatingPolicy,oneTimeOperatingPolicy,recurringOperatingPolicy} from './operating-policy.js'
 import {fingerprint} from './research-harness.js'
 import {runOperatingCycle} from './operating-cycle.js'
@@ -172,12 +172,11 @@ export async function runObservedOperatingEntry({env=process.env,observe,log=mes
  const attempt=env.GITHUB_RUN_ATTEMPT
  const workflow=env.GITHUB_ACTIONS==='true'&&/^\d{1,15}$/.test(runId??'')&&/^\d{1,6}$/.test(attempt??'')
  if(!workflow||!['execute','execute-saved-review'].includes(args.action))return operatingEntry({...args,env})
- const lane=env.GITHUB_WORKFLOW==='Daily Dashboard Email'?'daily':'followup'
+ const lane=env.GITHUB_WORKFLOW==='Daily Dashboard Email'?'daily':args.action==='execute-saved-review'?'saved_review':'followup'
  let stage='startup'
- const reporter=observe??(state=>{
-  assertRuntimeDestination(env.VITE_SUPABASE_URL,'workflow',env)
-  return createRuntimeStore({url:env.VITE_SUPABASE_URL,key:env.SUPABASE_SERVICE_ROLE_KEY,mode:'workflow',env}).workerState(state)
- })
+ const reporter=observe??(state=>createRuntimeStore({
+  url:env.VITE_SUPABASE_URL,key:env.SUPABASE_SERVICE_ROLE_KEY,mode:'workflow',env,
+ }).workerState(state))
  const record=async(status,code=null)=>{
   const event={lane,runId,attempt:Number(attempt),status,stage,code}
   log(`report_worker ${JSON.stringify(event)}`)
@@ -187,7 +186,8 @@ export async function runObservedOperatingEntry({env=process.env,observe,log=mes
  try{
   const result=await operatingEntry({...args,env,onStage:value=>{stage=value}})
   const outcome=operatingResultState(result)
-  await record(outcome.exitCode===0?'finished':'attention',outcome.exitCode===0?null:outcome.kind)
+  const deferred=outcome.kind==='waiting'||['operating_configuration_missing','runtime_disabled'].includes(result.status)
+  await record(outcome.exitCode!==0?'attention':deferred?'waiting':'finished',outcome.exitCode!==0?outcome.kind:null)
   return result
  }catch(error){
   const code=error instanceof RuntimeStoreError?(error.temporary?'database_unavailable':'database_operation_failed')
