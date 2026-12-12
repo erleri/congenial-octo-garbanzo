@@ -104,6 +104,7 @@ export interface ReportResolution {
   publishedAt?: string; changedAt?: string; revisionKind?: string; reportKind?: string
   replacement?: { id: string; currency: ReportCurrency; baseDate: string } | null
   report?: CurrencyReport | null
+  generationReason?: { purpose?:'initial'|'market'|'periodic'|'policy';anchorBaseDate?:string;periodicDueDate?:string;cumulativePct?:number;thresholdPct?:number } | null
 }
 export interface CurrencyReportProvider {
   list(): Promise<{ items: CurrencyReportSummary[]; cached: boolean; checkedAt?: number }>
