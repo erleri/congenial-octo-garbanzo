@@ -11,6 +11,11 @@ on:
         options:
           - daily
           - data-check
+      recovery_refresh_only:
+        description: Skip report readiness after a watchdog data-check
+        type: boolean
+        required: false
+        default: false
   schedule:
     # 09:15 KST every day.
     - cron: '15 0 * * *'
@@ -344,6 +349,7 @@ jobs:
     if: >-
       ${{ always() && !cancelled() && (
           (needs.generate-data-and-send-email.outputs.run_scope == 'data-check'
+            && !inputs.recovery_refresh_only
             && needs.generate-data-and-send-email.result == 'success'
             && needs.generate-data-and-send-email.outputs.dataset_ref != '')
           || (needs.generate-data-and-send-email.outputs.run_scope != 'data-check'
