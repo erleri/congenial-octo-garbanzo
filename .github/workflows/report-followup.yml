@@ -50,6 +50,7 @@ jobs:
         if: inputs.action == 'plan'
         run: npm run report:operate -- --action plan
       - name: Process only authorized report work
+        id: report_worker
         if: inputs.action == 'execute' && vars.FX_REPORT_EXECUTION_MODE == 'execute'
         run: npm run report:operate -- --action execute
         env:
@@ -60,6 +61,7 @@ jobs:
         env:
           REPORT_RUN_ID: ${{ inputs.report_run_id }}
       - name: Review a saved manuscript
+        id: saved_review
         if: inputs.action == 'execute-saved-review' && vars.FX_REPORT_EXECUTION_MODE == 'execute'
         run: npm run report:operate -- --action execute-saved-review --run-id "$REPORT_RUN_ID"
         env:
@@ -73,6 +75,9 @@ jobs:
       - name: Reject disabled execution
         if: (inputs.action == 'execute' || inputs.action == 'execute-saved-review') && vars.FX_REPORT_EXECUTION_MODE != 'execute'
         run: echo 'Report execution mode is not enabled'; exit 1
+      - name: Record a report setup failure before worker start
+        if: failure() && steps.report_worker.outcome == 'skipped' && steps.saved_review.outcome == 'skipped' && vars.FX_REPORT_EXECUTION_MODE == 'execute' && (inputs.action == 'execute' || inputs.action == 'execute-saved-review')
+        run: node scripts/currency-report/record-setup-failure.js
   admin-notice:
     needs: report
     if: >-

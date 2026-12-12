@@ -1,8 +1,24 @@
 import {it,expect,vi} from 'vitest'
 import {loadOperationalFxDataset} from '../load-fx-dataset.js'
-import {operatingEntry} from './operating-entry.js'
+import {operatingEntry,runObservedOperatingEntry} from './operating-entry.js'
 import {operatingFixture} from './operating-fixture.js'
 import {referenceReadiness,operatingResultState} from './operating-result.js'
+
+it('records a workflow failure before a batch exists and masks external messages even if the status store is down',async()=>{
+ const secret='untrusted private body or credential'
+ vi.mocked(loadOperationalFxDataset).mockRejectedValueOnce(new Error(secret))
+ const observation=vi.fn().mockImplementation(async state=>{
+  if(state.status==='failed')throw new Error(secret)
+ })
+ const log=vi.fn()
+ await expect(runObservedOperatingEntry({action:'execute',workspace:process.cwd(),store:{},env:{
+  GITHUB_ACTIONS:'true',GITHUB_RUN_ID:'48810441907',GITHUB_RUN_ATTEMPT:'1'},observe:observation,log})).rejects.toThrow('report_worker_failed')
+ expect(observation.mock.calls.map(([state])=>[state.status,state.stage,state.code])).toEqual([
+  ['running','startup',null],['failed','load_fx','unexpected_error']
+ ])
+ expect(JSON.stringify(log.mock.calls)).toContain('status_write_failed')
+ expect(JSON.stringify(log.mock.calls)).not.toContain(secret)
+})
 
 vi.mock('../load-fx-dataset.js',()=>({loadOperationalFxDataset:vi.fn()}))
 

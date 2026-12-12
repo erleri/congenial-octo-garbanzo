@@ -399,10 +399,14 @@ jobs:
       # A missing/other mode remains plan. No inline interpolation into a shell
       # command; changing this variable alone cannot bypass the DB policy.
       - name: Process authorized original reviews and currency drafts
+        id: report_worker
         if: needs.generate-data-and-send-email.outputs.run_scope != 'data-check' && vars.FX_REPORT_EXECUTION_MODE == 'execute'
         run: npm run report:operate -- --action execute
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      - name: Record a report setup failure before worker start
+        if: failure() && steps.report_worker.outcome == 'skipped' && needs.generate-data-and-send-email.outputs.run_scope == 'daily' && vars.FX_REPORT_EXECUTION_MODE == 'execute'
+        run: node scripts/currency-report/record-setup-failure.js
 
   # Separate administrator notices. Does not share the reader mailing list,
   # publish reports, call models, or delay the existing FX/reader-email job.

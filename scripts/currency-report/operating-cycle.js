@@ -48,11 +48,13 @@ export function operatingReferenceIdentity(dataset,countries,asOf) {
 // A new fetch timestamp is not new material. Edition/content/period changes are.
 export async function runOperatingCycle({dataset,asOf,calendarByCurrency,store,sourcePlan,sourceRegister,registry,processingRules,
  env={},mode='saved',capturesByCurrency={},acquire,execute=false,verifyStorage=false,preflightSource,preflightWriter,preflightWriterProfile,send,reconcile,dispatchHolds=[],
- clock=()=>Date.now(),deadlineMs=Date.now()+138*60*1000,owner=store?.recoveryExecutionId??randomUUID(),testOnly=false}={}) {
+ clock=()=>Date.now(),deadlineMs=Date.now()+138*60*1000,owner=store?.recoveryExecutionId??randomUUID(),testOnly=false,onStage=()=>{}}={}) {
+ onStage('load_policy')
  const configured=await store.operatingPolicy()
  if(!configured)return {status:'operating_configuration_missing',modelCalls:0,publicationApproved:false}
  const policy=assertOperatingPolicy(configured.policy),control=await store.control()
  const configurationHolds=operatingConfigurationHolds(policy,control)
+ onStage('reconcile')
  const recovery=execute&&!configurationHolds.length&&!dispatchHolds.length
   ?await recoverOperatingCalls({store,reconcile,executionId:store.recoveryExecutionId??owner})
   :!execute&&store.recoveryPolicy?await inspectRecoveryPolicy(store):null
@@ -62,6 +64,7 @@ export async function runOperatingCycle({dataset,asOf,calendarByCurrency,store,s
   await store.recoverTerminalCases()
  // Refresh free material before checking paid idempotency. An identical FX
  // snapshot must not hide a weekend release, revised body or recovered source.
+ onStage('collect')
  const prepared=await planAutomaticSupply({dataset,asOf,calendarByCurrency,store,policy,sourcePlan,sourceRegister,registry,processingRules,
   mode,capturesByCurrency,acquire:async args=>{
    const cached=store.sourceCache?await store.sourceCache(args.snapshot.currency,policy.processingRulesBinding):[]
@@ -83,6 +86,7 @@ export async function runOperatingCycle({dataset,asOf,calendarByCurrency,store,s
    dispatch:prepared.privateCountries.find(c=>c.currency===r.currency)?.preparation?.dispatchBinding??null}))})
  // Accounting recovery is independent from a usable new article/price. It is
  // still opt-in execution under the configured policy, never part of plan.
+ onStage('restore')
  if(store.runtimeDocumentCapability){
   try{
    if((await store.runtimeDocumentCapability())?.version!=='runtime-document/2')throw Error('runtime_document_capability_missing')
@@ -153,7 +157,7 @@ if(spending.calls>=policy.limits.maxCalls||spending.confirmedNano+spending.reser
  const writerEndpoint={profilesVerified:false}
  const common={dataset,asOf,freshKey,refreshed:prepared,policy,configured,configurationHolds,correctionHolds,recovery,
   store:budgetedStore,spending,sourcePlan,sourceRegister,registry,processingRules,env,execute,verifyStorage,preflightSource,preflightWriter,
-  preflightWriterProfile,writerEndpoint,send:guardedSend,reconcile,dispatchHolds,clock,deadlineMs,owner,testOnly}
+  preflightWriterProfile,writerEndpoint,send:guardedSend,reconcile,dispatchHolds,clock,deadlineMs,owner,testOnly,onStage}
  const results=[],owned=new Map(),freshCandidates=new Set(recoveredCountries)
  const reportWriterOutcome=async result=>{
   if(!execute||testOnly||!store.writerEndpointObservation)return result
@@ -201,7 +205,7 @@ if(spending.calls>=policy.limits.maxCalls||spending.confirmedNano+spending.reser
 
 async function executeOperatingEnvelope({dataset,asOf,freshKey,refreshed,policy,configured,configurationHolds,correctionHolds,recovery,
  store,spending,sourcePlan,sourceRegister,registry,processingRules,env,execute,verifyStorage,preflightSource,preflightWriter,preflightWriterProfile,writerEndpoint,send,reconcile,
- dispatchHolds,clock,deadlineMs,owner,testOnly,key,previous,owned}) {
+ dispatchHolds,clock,deadlineMs,owner,testOnly,key,previous,owned,onStage}) {
  let prepared=refreshed,executionDataset=dataset
  const deferredFreshMaterial=!!previous&&key!==freshKey
  if(previous){
@@ -300,6 +304,7 @@ async function executeOperatingEnvelope({dataset,asOf,freshKey,refreshed,policy,
  if(testOnly&&store.environment!=='local')throw Error('isolated_operating_fixture_required')
  if(typeof send!=='function'||typeof preflightSource!=='function'||typeof preflightWriter!=='function')throw Error('explicit_operating_adapters_required')
  const approval={...prepared.authorizationCandidate,authorized:true}
+ onStage('freeze')
  let storedPayload
  try{
   if(previous){storedPayload=restoreOperatingPayload(previous.payload)}
@@ -333,6 +338,7 @@ async function executeOperatingEnvelope({dataset,asOf,freshKey,refreshed,policy,
    ...(testOnly?{testOnly:true}:{} )}})
  }}
  let endpointChecked=false,endpointFailed=false
+ onStage('process')
  const checkedSource=async request=>{
   let metadata
   try{metadata=await preflightSource(request);inspectNewsModelEndpoint(request,metadata.catalog,metadata.zdr);endpointChecked=true}
