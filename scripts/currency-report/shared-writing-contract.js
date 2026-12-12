@@ -2,6 +2,7 @@
 // integrity checks, not new semantic review, publisher permission or approval.
 import {createHash} from 'node:crypto'
 import {hanaComparison} from '../../src/lib/hana-comparison.js'
+import {dashboardReferenceDate} from '../../src/lib/reference-freshness.js'
 import {FX_REPORT_PRIORITY_VERSION,inspectFxPriority} from './fx-report-priority.js'
 import {isOfficialSnapshotBackground} from './official-statistic-availability.js'
 import {validMarketPeriod,samePeriod} from './news-period.js'
@@ -27,7 +28,7 @@ export function assertSharedPacket(packet) {
   ||packet.evidence.some(e=>e.sharedNotes.claims.some(c=>['market_observation','attributed_fx_explanation','global_context','countercontext'].includes(c.role)
    &&(!samePeriod(c.marketPeriod,period)||c.sourceSessionDate!==null||e.eventDate!==null)))))throw Error('shared_market_period_mismatch')
  if(cutoff&&(cutoff.version!=='independent-material-cutoff/1'||typeof cutoff.asOf!=='string'||!/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(cutoff.asOf)
-  ||!Number.isFinite(Date.parse(cutoff.asOf))||packet.baseDate>cutoff.asOf.slice(0,10)
+  ||!Number.isFinite(Date.parse(cutoff.asOf))||packet.baseDate>dashboardReferenceDate(Date.parse(cutoff.asOf))
   ||packet.evidence.some(e=>!Number.isFinite(Date.parse(e.publishedAt))&&!isOfficialSnapshotBackground(e,cutoff.asOf)||!Number.isFinite(Date.parse(e.collectedAt))
    ||Date.parse(e.publishedAt)>Date.parse(cutoff.asOf)||Date.parse(e.collectedAt)>Date.parse(cutoff.asOf)
    ||e.eventDate!=null&&e.eventDate>cutoff.asOf.slice(0,10))))throw Error('shared_material_cutoff_required')

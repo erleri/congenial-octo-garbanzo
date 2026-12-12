@@ -1,5 +1,9 @@
 // Shared dashboard/report freshness reminder. This is not an exchange calendar.
 export const DEFAULT_FRESHNESS_CALENDAR = Object.freeze({timeZone:'UTC',closedDates:[],releaseHour:18,maxBusinessDays:2})
+const dashboardDateFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'})
+export function dashboardReferenceDate(instant) {
+ return dashboardDateFormat.format(instant)
+}
 export function elapsedBusinessDays(from,to,closedDates=[]) {
  const start=Date.parse(from+'T00:00:00Z'),end=Date.parse(to+'T00:00:00Z')
  if(!Number.isFinite(start)||!Number.isFinite(end)||start>end)return null

@@ -31,6 +31,25 @@ it('does not report a missing operating policy as a confirmed recovery',async()=
 
 vi.mock('../load-fx-dataset.js',()=>({loadOperationalFxDataset:vi.fn()}))
 
+it('continues the six-currency workflow after Seoul midnight without model dispatch',async()=>{
+ const f=await operatingFixture()
+ const asOf='2026-12-11T15:15:17Z',baseDate='2026-12-12'
+ const offset=Date.parse(baseDate)-Date.parse(f.dataset.baseDate)
+ const dataset={...f.dataset,baseDate,fetchedAt:'2026-12-11T15:12:14Z',
+  dailyRates:f.dataset.dailyRates.map(row=>({...row,date:new Date(Date.parse(row.date)+offset).toISOString().slice(0,10)}))}
+ vi.mocked(loadOperationalFxDataset).mockResolvedValueOnce(dataset)
+ const acquire=vi.fn(async()=>({collection:null,reason:'no_enabled_country_news_route',networkCalls:0,completedAt:asOf}))
+ const transport=vi.fn(()=>{throw Error('paid_dispatch_forbidden')})
+ const result=await operatingEntry({action:'plan',workspace:process.cwd(),store:f.store,asOf,acquire,transport,
+  fetchImpl:()=>{throw Error('offline_network_forbidden')},
+  env:{GITHUB_ACTIONS:'true',FX_REPORT_GENERATOR:'currency',FX_REPORT_ENABLED:'true',FX_REPORT_DATA_REFRESH:'committed'}})
+ expect(acquire).toHaveBeenCalledTimes(6)
+ expect(result.collectionResults.map(row=>[row.currency,row.referenceStatus])).toEqual(
+  ['BRL','MXN','COP','PEN','CLP','ARS'].map(currency=>[currency,'usable_reference']))
+ expect(result.modelCalls).toBe(0)
+ expect(transport).not.toHaveBeenCalled()
+})
+
 it('plans through the workflow entry using the shared FX loader without a local manifest, model key or sender',async()=>{
  const f=await operatingFixture()
  vi.mocked(loadOperationalFxDataset).mockResolvedValueOnce(f.dataset)
