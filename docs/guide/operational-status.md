@@ -1,5 +1,7 @@
 # 운영 상태 확인표
 
+12월 12일의 새 관측과 변경 진행 상태는 [운영 안정화 기록](production-stabilization-20261212.md)에서 확인하세요. 아래 표는 11월 확인 기록입니다.
+
 **관측 기준: 2026-11-10~11 운영 PR #28·#29 및 리포트 전용 실행 #4·#6·#8·#10(11월11일 06:54 KST 확인). 실행 코드: `0a033be10ee529a8f18aef326cc3c82b36380cdc`.** 실시간 상태판이 아닌 확인 기록입니다. 현재 상세 결과는 [집필 입력·자동 재개 검증](runtime-storage-recovery.md)에 모읍니다. 앞선 [후속 처리·집계 근거](evidence/followup-usage-production-20261110.json), [저장 정상화 근거](evidence/frozen-storage-production-20261110.json), [11월9일 근거](evidence/operational-snapshot-20261109.json)는 당시 기록으로 보존합니다.
 
 ## 구현·설정·실행을 구분한 결과

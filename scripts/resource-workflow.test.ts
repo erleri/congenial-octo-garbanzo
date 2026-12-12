@@ -127,6 +127,17 @@ it('requires a successful committed FX refresh for manual readiness while preser
  expect(evaluate(main.steps.find(s=>s.name==='Send dashboard email')!.if,normal)).toBe(true)
  expect(main.steps.findIndex(s=>s.name==='Validate requested run scope')).toBeLessThan(main.steps.findIndex(s=>s.name==='Validate required exchange API secrets'))
 })
+it('never wakes report jobs if the data-only recovery scope output is missing',()=>{
+ const ctx=context('data-check','execute')
+ ctx.inputs.recovery_refresh_only=true
+ const job=workflow.jobs['currency-review-report'],legacy=workflow.jobs['optional-review-report']
+ expect(evaluate(job.if,ctx)).toBe(false)
+ ctx.needs['generate-data-and-send-email'].result='failure'
+ ctx.needs['generate-data-and-send-email'].outputs={run_scope:'',dataset_ref:''}
+ expect(evaluate(job.if,ctx)).toBe(false)
+ expect(evaluate(legacy.if,ctx)).toBe(false)
+ expect(evaluate(job.steps.find(step=>step.run?.endsWith('--action execute'))?.if,ctx)).toBe(false)
+})
 it('uses a report-only main workflow with a free default and the existing lock, without reader mail',()=>{
  const text=fs.readFileSync('.github/workflows/report-followup.yml','utf8')
  const w=yaml.load(text) as {on:{workflow_dispatch:{inputs:{action:{default:string}}}};concurrency:{group:string};permissions:Record<string,string>;jobs:Record<string,Job>}

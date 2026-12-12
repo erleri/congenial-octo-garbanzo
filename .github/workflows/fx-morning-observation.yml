@@ -1,0 +1,44 @@
+name: Morning FX freshness
+on:
+  schedule:
+    - cron: '45 0 * * 1-5'
+    - cron: '0 1 * * 1-5'
+  workflow_dispatch:
+permissions:
+  actions: write
+  contents: read
+concurrency:
+  group: fx-morning-observation
+  cancel-in-progress: false
+jobs:
+  freshness:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.19.0
+      - name: Observe the saved dataset and claim one data-only recovery
+        id: observe
+        run: node scripts/check-morning-fx.js
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          FX_RECOVERY_ENABLED: ${{ vars.FX_MORNING_RECOVERY_ENABLED }}
+      - name: Install dependencies for the existing administrator digest
+        if: failure() && steps.observe.outcome == 'failure' && vars.FX_ADMIN_REVIEW_EMAIL_ENABLED == 'true' && vars.FX_ADMIN_REVIEW_EMAIL_SEND_APPROVED == 'true'
+        run: npm ci
+      - name: Notify the existing administrator of new recorded issues
+        if: failure() && steps.observe.outcome == 'failure' && vars.FX_ADMIN_REVIEW_EMAIL_ENABLED == 'true' && vars.FX_ADMIN_REVIEW_EMAIL_SEND_APPROVED == 'true'
+        run: node scripts/send-admin-review-email.mjs --send
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          FX_ADMIN_REVIEW_EMAIL_TO: ${{ secrets.FX_ADMIN_REVIEW_EMAIL_TO }}
+          FX_ADMIN_REVIEW_EMAIL_ENABLED: ${{ vars.FX_ADMIN_REVIEW_EMAIL_ENABLED }}
+          FX_ADMIN_REVIEW_EMAIL_SEND_APPROVED: ${{ vars.FX_ADMIN_REVIEW_EMAIL_SEND_APPROVED }}
+          SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}

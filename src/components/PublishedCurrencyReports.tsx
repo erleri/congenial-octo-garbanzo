@@ -141,7 +141,7 @@ function Detail({currency,date,id,go,revision,onRetry,mobileNavigation}:{currenc
       {state.replacement?<button onClick={()=>go(reportLink(state.replacement!.currency,state.replacement!.baseDate),historyHash)}>유효 수정본 보기</button>:<p>{state.state==='not_found'?'주소의 통화·날짜·보고서 ID를 확인해 주세요.':'현재 유효한 수정본은 없습니다.'}</p>}</div>:null}
     {state?.state==='active'&&state.report?<>
       {state.revisionKind&&<p className="local-notice">{state.revisionKind==='correction'?'정정된 리포트입니다.':'새 판본으로 교체된 리포트입니다.'} 당시 기준일과 자료를 유지합니다.</p>}
-      <CurrencyReportDetail key={state.id} report={state.report} onBack={()=>go(historyHash)} backLabel={`← ${names[currency]} 리포트 목록`} mobileNavigation={mobileNavigation} onRefresh={onRetry}/>
+      <CurrencyReportDetail key={state.id} report={state.report} publication={state} onBack={()=>go(historyHash)} backLabel={`← ${names[currency]} 리포트 목록`} mobileNavigation={mobileNavigation} onRefresh={onRetry}/>
       <nav className="report-neighbors" aria-label="같은 통화의 이전 다음 리포트">{(['older','newer'] as const).map(direction=>{const item=neighbors?.data[direction];return <button key={direction} disabled={!item} onClick={()=>item&&go(reportLink(currency,item.baseDate),historyHash)}>{direction==='older'?'← 이전 · 더 오래된':'다음 · 더 최근인 →'} {item?.baseDate??'없음'}</button>})}</nav>
       {neighborError?<p role="status">이전·다음 탐색을 확인하지 못했습니다. 본문 조회는 정상입니다.</p>:q&&(q.year||q.month)&&<p className="report-list-end">현재 기간 안에서 이동합니다. 기간 밖의 글은 전체 이력에서 확인할 수 있습니다.</p>}
     </>:null}

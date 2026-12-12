@@ -52,6 +52,8 @@ interface KpiSummary {
   todayValue: number | null
   todayStatus: CellStatus
   todaySource: 'API' | 'EXCEL' | 'IMPUTED'
+  carried: boolean
+  observed: boolean
   dailyChange: number | null
   mom: number | null
   movingVs: number | null
@@ -259,7 +261,7 @@ function classifyKpiTag(mom: number | null, percent52: number): KpiTag {
 function buildFocusItems(kpis: KpiSummary[]): FocusItem[] {
   const items: FocusItem[] = []
   const biggestDailyMove = kpis
-    .filter((kpi) => kpi.dailyChange !== null)
+    .filter((kpi) => kpi.observed && kpi.dailyChange !== null && Number.isFinite(kpi.dailyChange))
     .sort((a, b) => Math.abs(b.dailyChange ?? 0) - Math.abs(a.dailyChange ?? 0))[0]
   const biggestMomMove = kpis
     .filter((kpi) => kpi.mom !== null)
@@ -271,12 +273,16 @@ function buildFocusItems(kpis: KpiSummary[]): FocusItem[] {
     }))
     .sort((a, b) => a.edgeDistance - b.edgeDistance)[0]
 
-  if (biggestDailyMove?.dailyChange !== null && biggestDailyMove?.dailyChange !== undefined) {
+  if (kpis.length && kpis.every(kpi=>kpi.carried)) {
+    items.push({label:'기준일 환율',value:'신규 고시 없음',detail:'직전 고시값 이월 · 날짜는 자료 정보에서 확인',tone:'neutral'})
+  } else if (biggestDailyMove?.dailyChange !== null && biggestDailyMove?.dailyChange !== undefined) {
+    const move=biggestDailyMove.dailyChange
+    const visibleMove=Number(Math.abs(move*100).toFixed(2))>0
     items.push({
       label: '가장 큰 일일 변동',
-      value: `${biggestDailyMove.currency} ${formatPercent(biggestDailyMove.dailyChange)}`,
-      detail: biggestDailyMove.dailyChange >= 0 ? 'USD 대비 약세 방향' : 'USD 대비 강세 방향',
-      tone: biggestDailyMove.dailyChange >= 0 ? 'up' : 'down',
+      value: visibleMove?`${biggestDailyMove.currency} ${formatPercent(move)}`:move===0?'변동 없음':'표시 자릿수 내 변동 없음',
+      detail: visibleMove?(move>0?'USD 대비 약세 방향':'USD 대비 강세 방향'):'신규 관측값 비교',
+      tone: visibleMove?(move>0?'up':'down'):'neutral',
     })
   }
 
@@ -571,6 +577,8 @@ function Dashboard({ data, businessPlan, renderReportLink }: DashboardProps) {
       todayValue: today?.value ?? null,
       todayStatus: today?.status ?? 'empty',
       todaySource: today?.source ?? 'API',
+      carried: today?.imputationMethod==='FFILL',
+      observed: today?.imputationMethod==='NONE'&&today.source!=='IMPUTED'&&today.value!==null,
       dailyChange,
       mom,
       movingVs,
@@ -582,6 +590,7 @@ function Dashboard({ data, businessPlan, renderReportLink }: DashboardProps) {
   })
 
   const focusItems = buildFocusItems(kpis)
+  const quotesByCurrency = new Map(datasetStatus(data).quotes.map(quote=>[quote.currency,quote]))
   const kpiByCurrency = new Map(kpis.map((kpi) => [kpi.currency, kpi]))
 
   const localSeriesByCurrency = KPI_CURRENCIES.map((currency) => {
@@ -716,8 +725,8 @@ function Dashboard({ data, businessPlan, renderReportLink }: DashboardProps) {
           <div key={kpi.currency} id={`currency-${kpi.currency}`} className="kpi-card" tabIndex={-1}>
             <div className="kpi-header">
               <span>{kpi.currency} / USD</span>
-              <div className={`source-badge badge-${kpi.todaySource.toLowerCase()}`} title={(()=>{const q=datasetStatus(data).quotes.find(q=>q.currency===kpi.currency);return `${q?.source??'출처 미기록'} · ${q?.price??'가격 정의 미확인'}. 상세는 상단 자료 정보에서 확인합니다.`})()}>
-                {SOURCE_LABELS[kpi.todaySource]}
+              <div className={`source-badge badge-${kpi.todaySource.toLowerCase()}`} title={(()=>{const q=quotesByCurrency.get(kpi.currency);return `${q?.source??'출처 미기록'} · ${q?.price??'가격 정의 미확인'}. 상세는 상단 자료 정보에서 확인합니다.`})()}>
+                {kpi.carried?'이월':SOURCE_LABELS[kpi.todaySource]}
               </div>
             </div>
             <span className="kpi-eyebrow">당월 누적 평균</span>
@@ -744,7 +753,7 @@ function Dashboard({ data, businessPlan, renderReportLink }: DashboardProps) {
               </em>
             ) : null}
             <div className="kpi-today-box">
-              <span>기준일 환율 · {baseDateShort}</span>
+              <span>{kpi.carried?'이월 환율':'기준일 환율'} · {kpi.carried?(quotesByCurrency.get(kpi.currency)?.carriedFrom?.slice(5).replace('-','/')??'적용일 미확인'):baseDateShort}</span>
               <strong>{formatCellValue(kpi.todayValue, kpi.todayStatus, kpi.currency)}</strong>
               <MarketQuoteLink currency={kpi.currency} />
             </div>

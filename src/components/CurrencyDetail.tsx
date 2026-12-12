@@ -46,11 +46,6 @@ const DETAIL_TOOLTIP_STYLE = {
   color: '#111827',
   fontSize: '12px',
 } as const
-const DETAIL_LABEL_STYLE = {
-  fill: '#526478',
-  fontSize: 12,
-  fontWeight: 600,
-} as const
 
 function periodToNumber(period: string): number {
   const [yearText, monthText] = period.split('-')
@@ -370,11 +365,6 @@ function CurrencyDetail({
                 stroke={DETAIL_AVERAGE_STROKE}
                 strokeDasharray="5 5"
                 strokeWidth={1}
-                label={{
-                  value: `${line.month}월 평균 ${formatCellValue(line.average, 'ok', currency)}`,
-                  position: 'insideTopRight',
-                  ...DETAIL_LABEL_STYLE,
-                }}
               />
             ))}
             <Line
@@ -390,6 +380,13 @@ function CurrencyDetail({
         </ResponsiveContainer>
       </div>
 
+      {monthlyAverageLines.length>0&&<div className="table-help" aria-label="차트 월평균">
+        <span>점선 · 월평균 </span>
+        {monthlyAverageLines.slice(-3).map(line=><span key={line.key}> · {line.key.replace('-','.')} {formatCellValue(line.average,'ok',currency)}</span>)}
+        {monthlyAverageLines.length>3&&<details><summary>이전 평균 {monthlyAverageLines.length-3}개월</summary><ul>
+          {monthlyAverageLines.slice(0,-3).map(line=><li key={line.key}>{line.key.replace('-','.')} {formatCellValue(line.average,'ok',currency)}</li>)}
+        </ul></details>}
+      </div>}
       {relatedReport}
       <details key={`${currency}:${periodFrom}:${periodTo}`} className="table-card daily-table-details">
         <summary><span>일별 환율표 <small>{periodFrom} — {periodTo}</small></span><span className="daily-table-toggle"><span className="when-closed">펼치기 ＋</span><span className="when-open">접기 −</span></span></summary>

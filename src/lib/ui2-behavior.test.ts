@@ -8,6 +8,20 @@ import type { ExchangeRateDataset } from '../types/exchangeRate'
 import type { CurrencyReport, ReportClaim } from '../types/currencyReport'
 
 describe('UI 2.0 trust and navigation rules',()=>{
+  it('shows the last adopted bank quote for a carry-forward, without borrowing an older matching rate',()=>{
+    const source={provider:'hana_bank',providerDate:'2026-12-11',providerUpdatedAt:'2026-12-10T23:24:15Z',
+      priceKind:'conversion_reference',bankQuote:{kind:'krw_cross'}}
+    const row={currency:'BRL',date:'2026-12-12',rateType:'LOCAL_PER_USD',source:'IMPUTED',value:5.7,imputationMethod:'FFILL'}
+    const actual={...row,date:'2026-12-11',source:'API',imputationMethod:'NONE'}
+    const data={baseDate:row.date,dailyRates:[row,actual],
+      priceProvenance:{quotesByDate:{'2026-12-11':{BRL:{value:5.7,sourceId:'bank'}}},sources:{bank:source}}} as unknown as ExchangeRateDataset
+    expect(datasetStatus(data).quotes.find(q=>q.currency==='BRL')).toMatchObject({
+      observed:false,carried:true,carriedFrom:'2026-12-11',source:'하나은행',providerDate:'2026-12-11',
+    })
+    expect(datasetStatus({...data,dailyRates:[data.dailyRates[0],{...data.dailyRates[1],value:5.8}]}).quotes[0]).toMatchObject({
+      observed:false,carried:true,carriedFrom:null,providerDate:null,
+    })
+  })
   it('does not certify a successful old or unproven dataset as fresh, and respects supplied closures',()=>{
     const data={baseDate:'2026-09-12',dailyRates:[]} as unknown as ExchangeRateDataset
     expect(datasetStatus(data,Date.parse('2026-10-31T01:00:00Z')).state).toBe('late')

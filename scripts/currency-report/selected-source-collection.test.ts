@@ -87,6 +87,26 @@ describe('Selected public sources -> private pending card review',()=>{
     expect(routine.networkCalls).toBe(2)
     expect(routine.originals.map(o=>o.url)).toEqual([root])
   })
+  it('keeps the last network read for a registered PEN candidate during alternate-index feedback',async()=>{
+    const listing='https://www.revistaeconomia.com/mercado/',sourceId='pen-revistaeconomia'
+    const article='https://www.revistaeconomia.com/sol-retrocede-ante-el-dolar/'
+    const args=fixture('PEN','market_quote','2026-10-27','fx_explanation',sourceId)
+    const fetchImpl=vi.fn(async(raw:string|URL)=>{
+      const url=String(raw)
+      if(url.endsWith('/robots.txt'))return new Response('User-agent: *\nAllow: /')
+      if(url===listing)return new Response(`<a href="${article}">El sol cae frente al dólar por mayor demanda</a>`)
+      if(url===article)return new Response('<script type="application/ld+json">'+JSON.stringify({
+       '@type':'NewsArticle',datePublished:'2026-10-27T15:00:00Z',articleBody:'Synthetic article body for an explicitly dated exchange rate. Synthetic reported view on the demand for dollars.'})+'</script>'
+       +'<div class="td-post-content tagdiv-type"><p>Synthetic article body for an explicitly dated exchange rate.</p><p>Synthetic reported view on the demand for dollars.</p></div>')
+      return new Response('',{status:503})
+    })
+    const result=await collectSelectedResearch({...args,mode:'live',fetchImpl,maxNetworkRequests:3,
+      discoveryFeedback:{preferAlternativeIndex:true,deprioritizeUrls:[]}})
+    expect(fetchImpl.mock.calls.map(([u])=>String(u))).toContain(article)
+    expect(result.networkCalls).toBe(3)
+    expect(result.originals.map(o=>o.url)).toContain(article)
+    expect(result.publicationApproved).toBe(false)
+  })
   it('replays the registered publisher capture adapter automatically and keeps the requested date distinct from report and capture dates',async()=>{
     const args=fixture('CLP','market_quote','2026-10-23','fx_explanation','clp-existing-four-outlets')
     const url='https://www.emol.com/noticias/Economia/2026/10/23/1/dolar-synthetic.html'

@@ -114,6 +114,7 @@ export async function collectSelectedResearch({input,sourcePlan,sourceRegister,r
   const sourceLimits=new Map(sourceIds.map((id,index)=>[id,fairSourceBudgets?limits[index]:maxNetworkRequests]))
   let activeSource=null
   const sourceSpent=id=>network.filter(r=>r.sourceId===id).length
+  const remainingReads=id=>Math.min(maxNetworkRequests-network.length,fairSourceBudgets?sourceLimits.get(id)-sourceSpent(id):maxNetworkRequests)
   if(!Array.isArray(articleUrls)||articleUrls.length>8||new Set(articleUrls.map(a=>a.sourceId)).size!==articleUrls.length)
     throw new Error('invalid_explicit_article_urls')
   for(const a of articleUrls){
@@ -329,7 +330,8 @@ export async function collectSelectedResearch({input,sourcePlan,sourceRegister,r
         }
       }
       if(!explicitArticle&&(!found.candidates.length||validDate(request.period)&&!found.candidates.some(targetHint)
-        ||discoveryFeedback?.preferAlternativeIndex===true)&&recipe.access?.indexUrl){
+        ||discoveryFeedback?.preferAlternativeIndex===true)&&recipe.access?.indexUrl
+        &&(mode==='saved'||!found.candidates.length||cache.has(recipe.access.indexUrl)||remainingReads(request.sourceId)>1)){
         row.discoveryAttempts=[{url:recipe.url,status:discoveryFeedback?.preferAlternativeIndex===true
           ?'review_feedback_alternative_lookup':found.candidates.length?'no_target_day_discovery_hint':'no_matching_candidate'}]
         if(inspectRobots(robots.text,recipe.access.indexUrl).allowed){
@@ -346,7 +348,8 @@ export async function collectSelectedResearch({input,sourcePlan,sourceRegister,r
         }else row.discoveryAttempts.push({url:recipe.access.indexUrl,status:'robots_disallowed'})
       }
       if(found.feedCoverage)row.feedCoverage=found.feedCoverage
-      if((!found.candidates.length||discoveryFeedback?.preferAlternativeIndex===true&&!found.candidates.some(explanationHint))&&recipe.access?.sitemapUrl){
+      if((!found.candidates.length||discoveryFeedback?.preferAlternativeIndex===true&&!found.candidates.some(explanationHint))&&recipe.access?.sitemapUrl
+        &&(mode==='saved'||!found.candidates.length||remainingReads(request.sourceId)>2)){
         row.discoveryAttempts??=[]
         if(inspectRobots(robots.text,recipe.access.sitemapUrl).allowed){
           const index=await read(request.sourceId,recipe.access.sitemapUrl,{kind:'news_index',url:recipe.access.sitemapUrl},request.period)
