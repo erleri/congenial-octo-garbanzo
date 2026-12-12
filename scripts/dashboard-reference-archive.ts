@@ -11,7 +11,8 @@ import {referenceRowOrigin} from './currency-report/dashboard-reference-state.js
 import {readDashboardPriceLineage} from './currency-report/shared-price-contract.js'
 import {referenceDigest as hash,verifyReferenceRecovery} from './dashboard-reference-recovery'
 import {hanaComparison,HANA_KRW_CURRENCIES,HANA_KRW_HISTORY_FROM,HANA_KRW_HISTORY_THROUGH,validHanaQuote} from '../src/lib/hana-comparison.js'
-export {dashboardReferenceDate} from '../src/lib/reference-freshness.js'
+import {dashboardReferenceDate} from '../src/lib/reference-freshness.js'
+export {dashboardReferenceDate}
 
 type Archive=DashboardReferenceArchive
 type HanaCorrection=NonNullable<Archive['hanaBackfill']>['rows'][number]
