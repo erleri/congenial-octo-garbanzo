@@ -77,8 +77,9 @@ jobs:
     needs: report
     if: >-
       ${{ always() && !cancelled() && github.ref == 'refs/heads/main'
-          && (inputs.action == 'execute' || inputs.action == 'execute-saved-review' || inputs.action == 'reconcile') && vars.FX_ADMIN_REVIEW_EMAIL_ENABLED == 'true'
-          && vars.FX_ADMIN_REVIEW_EMAIL_SEND_APPROVED == 'true' }}
+          && (inputs.action == 'execute' || inputs.action == 'execute-saved-review' || inputs.action == 'reconcile')
+          && ((needs.report.result == 'failure' && vars.FX_REPORT_EXECUTION_MODE == 'execute' && inputs.action != 'reconcile')
+              || (vars.FX_ADMIN_REVIEW_EMAIL_ENABLED == 'true' && vars.FX_ADMIN_REVIEW_EMAIL_SEND_APPROVED == 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -87,11 +88,19 @@ jobs:
         with:
           node-version: 20.19.0
           cache: npm
+      - name: Check missing report termination independently
+        if: needs.report.result == 'failure' && vars.FX_REPORT_EXECUTION_MODE == 'execute' && inputs.action != 'reconcile'
+        run: node scripts/currency-report/record-setup-failure.js
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          FX_FAILED_REPORT_ACTION: ${{ inputs.action }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: npm ci
       - name: Existing deduplicated administrator notice
+        if: vars.FX_ADMIN_REVIEW_EMAIL_ENABLED == 'true' && vars.FX_ADMIN_REVIEW_EMAIL_SEND_APPROVED == 'true'
         run: node scripts/send-admin-review-email.mjs --send
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}

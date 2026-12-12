@@ -11,13 +11,13 @@ import {referenceRowOrigin} from './currency-report/dashboard-reference-state.js
 import {readDashboardPriceLineage} from './currency-report/shared-price-contract.js'
 import {referenceDigest as hash,verifyReferenceRecovery} from './dashboard-reference-recovery'
 import {hanaComparison,HANA_KRW_CURRENCIES,HANA_KRW_HISTORY_FROM,HANA_KRW_HISTORY_THROUGH,validHanaQuote} from '../src/lib/hana-comparison.js'
+import {dashboardReferenceDate} from '../src/lib/reference-freshness.js'
+export {dashboardReferenceDate}
 
 type Archive=DashboardReferenceArchive
 type HanaCorrection=NonNullable<Archive['hanaBackfill']>['rows'][number]
 const date=(v:string)=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v
 const stamp=(v:string)=>typeof v==='string'&&/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(v)&&Number.isFinite(Date.parse(v))
-const dashboardDateFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'})
-export const dashboardReferenceDate=(instant:Date)=>dashboardDateFormat.format(instant)
 const positive=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v)&&v>0
 const key=(d:string,c:string,t:string)=>`${d}|${c}|${t}`
 const body=<T extends {id:string}>(value:T)=>{const {id,...b}=value;void id;return b}

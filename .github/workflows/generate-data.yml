@@ -411,8 +411,8 @@ jobs:
     if: >-
       ${{ always() && !cancelled() && github.ref == 'refs/heads/main'
           && needs.generate-data-and-send-email.outputs.run_scope == 'daily'
-          && vars.FX_ADMIN_REVIEW_EMAIL_ENABLED == 'true'
-          && vars.FX_ADMIN_REVIEW_EMAIL_SEND_APPROVED == 'true' }}
+          && ((needs.currency-review-report.result == 'failure' && vars.FX_REPORT_EXECUTION_MODE == 'execute')
+              || (vars.FX_ADMIN_REVIEW_EMAIL_ENABLED == 'true' && vars.FX_ADMIN_REVIEW_EMAIL_SEND_APPROVED == 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     continue-on-error: true
@@ -426,11 +426,18 @@ jobs:
         with:
           node-version: 20.19.0
           cache: npm
+      - name: Check missing report termination independently
+        if: needs.currency-review-report.result == 'failure' && vars.FX_REPORT_EXECUTION_MODE == 'execute'
+        run: node scripts/currency-report/record-setup-failure.js
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: npm ci
       - name: Send deduplicated administrator review digest
+        if: vars.FX_ADMIN_REVIEW_EMAIL_ENABLED == 'true' && vars.FX_ADMIN_REVIEW_EMAIL_SEND_APPROVED == 'true'
         run: node scripts/send-admin-review-email.mjs --send
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}

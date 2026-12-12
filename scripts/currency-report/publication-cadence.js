@@ -3,6 +3,7 @@ import {validDate} from './core.js'
 import {fingerprint} from './research-harness.js'
 import {COUNTRY_REPORT_PROFILES,REPORT_REFERENCE_POLICY,SHARED_REPORT_RULE_VERSION,REPORT_CADENCE_POLICY_VERSION} from './shared-price-contract.js'
 import {hanaComparison} from '../../src/lib/hana-comparison.js'
+import {dashboardReferenceDate} from '../../src/lib/reference-freshness.js'
 import {referenceRowOrigin} from './dashboard-reference-state.js'
 
 export const PUBLICATION_CADENCE_VERSION='publication-cadence/3'
@@ -11,8 +12,7 @@ const id=s=>typeof s==='string'&&/^[a-zA-Z0-9:_-]{1,120}$/.test(s)
 const add=(s,n)=>new Date(Date.parse(s+'T00:00:00Z')+n*86400000).toISOString().slice(0,10)
 export function koreaDate(instant){
  if(!stamp(instant))throw Error('explicit_cadence_timestamp_required')
- const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(instant)).map(p=>[p.type,p.value]))
- return `${p.year}-${p.month}-${p.day}`
+ return dashboardReferenceDate(Date.parse(instant))
 }
 export function periodicDueDate(baseDate){
  if(!validDate(baseDate))throw Error('explicit_report_base_date_required')

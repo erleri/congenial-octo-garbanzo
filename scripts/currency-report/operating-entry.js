@@ -7,7 +7,7 @@ import path from 'node:path'
 import {parseArgs} from 'node:util'
 import {pathToFileURL} from 'node:url'
 import {loadOperationalFxDataset} from '../load-fx-dataset.js'
-import {createRuntimeStore} from './runtime-store.js'
+import {createRuntimeStore,RuntimeStoreError} from './runtime-store.js'
 import {operatingPolicyDraft,assertOperatingPolicy,oneTimeOperatingPolicy,recurringOperatingPolicy} from './operating-policy.js'
 import {fingerprint} from './research-harness.js'
 import {runOperatingCycle} from './operating-cycle.js'
@@ -36,11 +36,12 @@ export function automaticReferenceCalendars(dataset,asOf) {
  }))
 }
 export async function operatingEntry({action='inspect',input,runId,requireReady=false,env=process.env,workspace=process.cwd(),store,
- asOf=new Date().toISOString(),fetchImpl=fetch,transport,acquire}={}) {
+ asOf=new Date().toISOString(),fetchImpl=fetch,transport,acquire,onStage=()=>{}}={}) {
  const savedReview=['plan-saved-review','execute-saved-review'].includes(action)
  if(!savedReview&&!['inspect','draft-policy','draft-trial','draft-recurring','configure-policy','plan','verify-storage','execute','reconcile'].includes(action))throw Error('operating_action_required')
  if(savedReview&&(input||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(runId??'')))throw Error('saved_review_run_required')
  if(requireReady&&action!=='plan')throw Error('reference_readiness_is_plan_only')
+ onStage('configuration')
  const root=await fs.realpath(workspace),privateRoot=path.join(root,'.local-reports/private')
  const readPrivate=async file=>{
   const target=await fs.realpath(path.resolve(root,file)),relative=path.relative(privateRoot,target),stat=await fs.stat(target)
@@ -80,6 +81,7 @@ export async function operatingEntry({action='inspect',input,runId,requireReady=
    modelCalls:0,controlsChanged:false,productionChanges:0}
  }
  const workflow=env.GITHUB_ACTIONS==='true'
+ onStage('connect')
  if(!store){
   const credentials=workflow?{url:env.VITE_SUPABASE_URL,serviceKey:env.SUPABASE_SERVICE_ROLE_KEY}
    :await readPrivate('.local-reports/private/local-db/connection.json')
@@ -107,6 +109,7 @@ export async function operatingEntry({action='inspect',input,runId,requireReady=
  const manifest=input?await readPrivate(input):null
  if(manifest&&manifest.version!=='operating-local-manifest/1')throw Error('operating_manifest_required')
  if(workflow&&manifest)throw Error('workflow_server_configuration_only')
+ onStage('load_fx')
  const dataset=manifest?await readPrivate(manifest.datasetFile):await loadOperationalFxDataset()
  const capturesByCurrency={}
  if(manifest)for(const [currency,file] of Object.entries(manifest.capturesByCurrency??{})){
@@ -133,6 +136,7 @@ export async function operatingEntry({action='inspect',input,runId,requireReady=
   }catch(error){error.endpointMetadata={checkedAt,metadataHash};throw error}
  }
  if(savedReview){
+  onStage('saved_review')
   const execute=action==='execute-saved-review'
   if(execute&&!transport&&!env.OPENROUTER_API_KEY)throw Error('operating_model_key_missing')
   const apiKey=env.OPENROUTER_API_KEY
@@ -159,12 +163,46 @@ export async function operatingEntry({action='inspect',input,runId,requireReady=
  const result=await runOperatingCycle({dataset,asOf:operatingAsOf,store,sourcePlan,sourceRegister,registry,processingRules,env,
   calendarByCurrency:calendars,
   mode:workflow?'live':manifest?.mode??'saved',capturesByCurrency,execute:action==='execute',verifyStorage:action==='verify-storage',
-  acquire:acquire??(args=>acquireRuntimeResearch({...args,fetchImpl,officialInputLoader})),...adapters})
+  acquire:acquire??(args=>acquireRuntimeResearch({...args,fetchImpl,officialInputLoader})),onStage,...adapters})
  return requireReady?{...result,referenceReadiness:referenceReadiness(result)}:result
 }
+
+export async function runObservedOperatingEntry({env=process.env,observe,log=message=>console.error(message),...args}={}) {
+ const runId=env.GITHUB_RUN_ID
+ const attempt=env.GITHUB_RUN_ATTEMPT
+ const workflow=env.GITHUB_ACTIONS==='true'&&/^\d{1,15}$/.test(runId??'')&&/^\d{1,6}$/.test(attempt??'')
+ if(!workflow||!['execute','execute-saved-review'].includes(args.action))return operatingEntry({...args,env})
+ const lane=env.GITHUB_WORKFLOW==='Daily Dashboard Email'?'daily':args.action==='execute-saved-review'?'saved_review':'followup'
+ let stage='startup'
+ const reporter=observe??(state=>createRuntimeStore({
+  url:env.VITE_SUPABASE_URL,key:env.SUPABASE_SERVICE_ROLE_KEY,mode:'workflow',env,
+ }).workerState(state))
+ const record=async(status,code=null)=>{
+  const event={lane,runId,attempt:Number(attempt),status,stage,code}
+  log(`report_worker ${JSON.stringify(event)}`)
+  try{await reporter(event)}catch{log(`report_worker_status_write_failed run=${runId} stage=${stage}`)}
+ }
+ await record('running')
+ try{
+  const result=await operatingEntry({...args,env,onStage:value=>{stage=value}})
+  const outcome=operatingResultState(result)
+  const deferred=outcome.kind==='waiting'||['operating_configuration_missing','runtime_disabled'].includes(result.status)
+  await record(outcome.exitCode!==0?'attention':deferred?'waiting':'finished',outcome.exitCode!==0?outcome.kind:null)
+  return result
+ }catch(error){
+  const code=error instanceof RuntimeStoreError?(error.temporary?'database_unavailable':'database_operation_failed')
+   :['ENOENT','EACCES'].includes(error?.code)?'input_file_unavailable'
+   :error?.message==='runtime_service_key_required'?'missing_service_key'
+   :error?.message==='explicit_runtime_destination_required'?'invalid_store_destination'
+   :error instanceof SyntaxError?'input_invalid':'unexpected_error'
+  await record('failed',code)
+  throw Error('report_worker_failed')
+ }
+}
+
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){
  const {values}=parseArgs({options:{action:{type:'string',default:'inspect'},input:{type:'string'},'run-id':{type:'string'},'require-ready':{type:'boolean',default:false}},strict:true})
- operatingEntry({action:values.action,input:values.input,runId:values['run-id'],requireReady:values['require-ready']}).then(async result=>{
+ runObservedOperatingEntry({action:values.action,input:values.input,runId:values['run-id'],requireReady:values['require-ready']}).then(async result=>{
   const outcome=operatingResultState(result)
   console.log(JSON.stringify({...result,operatingOutcome:outcome}))
   if(process.env.GITHUB_STEP_SUMMARY)await fs.appendFile(process.env.GITHUB_STEP_SUMMARY,

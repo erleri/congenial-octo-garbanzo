@@ -66,6 +66,7 @@ export function createRuntimeStore({url,key,mode,env={},client}) {
   ?restoreRuntimeDocument(value,(m,i)=>archive.storageReadChunk(m.id,i).then(b=>Buffer.from(b,'base64'))):ordered(value,field)
  return {
   recoveryExecutionId,
+  workerState:event=>rpc('record_currency_report_worker_state',{p_event:event}),
   recoveryPolicy:()=>rpc('currency_report_recovery_policy'),
   recoveryCandidates:cursor=>rpc('currency_report_recovery_candidates',{p_after:cursor}),
   recordRecoveryLookup:r=>rpc('record_currency_report_recovery_lookup',{p_id:r.id,p_execution:r.executionId,p_diagnostic:r.diagnostic,p_receipt:r.receipt}),

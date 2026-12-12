@@ -5,6 +5,7 @@ import {validDate} from './core.js'
 import {MARKET_ZONES} from './market-calendar.js'
 import {getDashboardDaily,getDashboardPreviousDaily,getDashboardDailyChange} from '../../src/lib/dashboard-price.js'
 import {HANA_KRW_CURRENCIES,hanaComparison,validHanaQuote} from '../../src/lib/hana-comparison.js'
+import {dashboardReferenceDate} from '../../src/lib/reference-freshness.js'
 import {referenceRowOrigin} from './dashboard-reference-state.js'
 
 export const SHARED_REPORT_RULE_VERSION='shared-dashboard-report/3'
@@ -103,8 +104,9 @@ export function readDashboardPriceLineage(dataset,row) {
 }
 
 export function buildSharedDashboardPriceSnapshot({dataset,currency,asOf,calendar}) {
+ const referenceDay=stamp(asOf)?dashboardReferenceDate(Date.parse(asOf)):null
  if(!REPORT_CURRENCIES.includes(currency)||!validDate(dataset?.baseDate)||!Array.isArray(dataset.dailyRates)
-  ||!stamp(asOf)||dataset.baseDate>asOf.slice(0,10))throw new Error('shared_dashboard_dataset_required')
+  ||!referenceDay||dataset.baseDate>referenceDay)throw new Error('shared_dashboard_dataset_required')
  const all=dataset.dailyRates.filter(r=>r.currency===currency&&r.rateType==='LOCAL_PER_USD')
  if(all.some(r=>!validDate(r.date)))throw new Error('invalid_stored_price_date')
  const current=getDashboardDaily(all,currency,dataset.baseDate),previous=getDashboardPreviousDaily(all,currency,dataset.baseDate)
@@ -126,7 +128,7 @@ export function buildSharedDashboardPriceSnapshot({dataset,currency,asOf,calenda
  // it never clears a missing, duplicate, imputed or inconsistent provider row.
  const expectedCurrent=calendar?.status==='confirmed'&&calendar.expectedReferenceDate===dataset.baseDate
   &&current?.date===dataset.baseDate
- if(dataset.baseDate<asOf.slice(0,10)&&!expectedCurrent)holds.push('older_saved_dataset_not_current_market')
+ if(dataset.baseDate<referenceDay&&!expectedCurrent)holds.push('older_saved_dataset_not_current_market')
  const krw=dataset.hanaTransition?.krw
  const crossActive=krw&&current?.date>=krw.effectiveFrom&&HANA_KRW_CURRENCIES.includes(currency)
  const requiresPreviousBridge=crossActive?lineage.current.hanaKind==='krw_cross'&&lineage.previous.hanaKind!=='krw_cross'
