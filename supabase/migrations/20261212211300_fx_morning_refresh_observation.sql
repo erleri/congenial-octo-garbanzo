@@ -17,6 +17,7 @@ language sql stable security invoker set search_path='' as $$
     select s.base_date,s.fetched_at,s.updated_at,s.load_status from public.fx_dataset_state s where s.dataset_key='primary'
   ), observations as (
     select count(*) filter(where r.imputation_method='NONE' and r.source<>'IMPUTED') as observed,
+      count(*) filter(where r.imputation_method='NONE' and r.source<>'IMPUTED' and r.currency in ('BRL','MXN','COP','CLP')) as first_bulletin_observed,
       count(*) filter(where r.imputation_method='FFILL') as carried
     from public.fx_daily_rates r cross join clock
     where r.rate_date=clock.kst::date and r.rate_type='LOCAL_PER_USD'
@@ -28,7 +29,8 @@ language sql stable security invoker set search_path='' as $$
       when extract(isodow from clock.kst)>5 then 'weekend'
       when data.load_status='ready' and data.base_date=clock.kst::date and data.fetched_at<=p_checked_at and data.updated_at<=p_checked_at
         then case when observations.observed+observations.carried<6 then 'partial_data'
-             when observations.observed=0 then 'carried_only' else 'ready' end
+             when observations.observed=0 then 'carried_only'
+             when observations.first_bulletin_observed<4 then 'partial_carry' else 'ready' end
       when clock.kst::time<time '09:45' then 'before_check'
       when clock.kst::time<time '10:00' then 'waiting'
       else 'late'
@@ -54,7 +56,7 @@ begin
  if observed->>'status'='ready' then
   update app_private.currency_report_storage_incidents set active=false,resolved_at=now(),last_seen=now(),revision=revision+1
    where id=incident_id and active;
- elsif observed->>'status' in ('late','partial_data') and checked_kst::time>=time '10:00'
+ elsif observed->>'status' in ('late','partial_data','carried_only','partial_carry') and checked_kst::time>=time '10:00'
        and extract(isodow from checked_kst)<6 then
   insert into app_private.currency_report_storage_incidents as i (id,stage,reason,stats)
    values(incident_id,'worker','fx_refresh:dataset:morning_update_late',jsonb_build_object('checkedAt',now(),'baseDate',observed->'baseDate'))
@@ -93,10 +95,26 @@ language sql stable security invoker set search_path='' as $$
  case when i.reason='fx_refresh:dataset:morning_update_late' then '오늘 환율 자료 저장 상태를 관리자 화면에서 확인해 주세요.'
       when i.stage='worker' then '관리자 연결·수집 상태에서 실패 단계와 실행 기록을 확인해 주세요.'
       else '기술 장애로 새 리포트 처리가 중단됐습니다. 기존 공개 리포트와 환율은 유지됩니다.' end,
- case when i.reason='fx_refresh:dataset:morning_update_late' then '오전 기준 시각 이후 미갱신 또는 일부 통화 누락'
+ case when i.reason='fx_refresh:dataset:morning_update_late' then '오전 기준 시각 이후 자료 저장 또는 하나은행 최초 고시를 확인해 주세요.'
       when i.stage='worker' then i.reason||' · 실행 #'||coalesce(i.stats->>'runId','')
       else i.stage||' · '||i.reason end,i.first_seen,i.id
  from app_private.currency_report_storage_incidents i where i.active;
 $$;
+
+-- Production and local Supabase preload pg_cron. Databases without it retain
+-- the administrator status and GitHub observer without adding an extension.
+do $cron_setup$
+declare
+ clock_zone text:=pg_catalog.current_setting('cron.timezone',true);
+begin
+ if current_database()=pg_catalog.current_setting('cron.database_name',true)
+  and clock_zone in ('UTC','GMT','Etc/UTC')
+  and exists(select 1 from pg_available_extensions where name='pg_cron') then
+   create extension if not exists pg_cron with schema pg_catalog;
+   perform cron.schedule('latamfx-fx-morning-observe','45 0 * * 1-5','select public.inspect_fx_morning_refresh()');
+   perform cron.schedule('latamfx-fx-morning-alert','0 1 * * 1-5','select public.inspect_fx_morning_refresh()');
+ end if;
+end;
+$cron_setup$;
 
 commit;

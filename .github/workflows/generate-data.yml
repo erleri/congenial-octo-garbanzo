@@ -102,6 +102,14 @@ jobs:
           echo "base_date=$BASE_DATE" >> "$GITHUB_OUTPUT"
           echo "fetched_at=$FETCHED_AT" >> "$GITHUB_OUTPUT"
 
+      - name: Recheck the morning incident after verified FX storage
+        if: github.ref == 'refs/heads/main' && steps.dataset.outputs.base_date != ''
+        continue-on-error: true
+        run: node scripts/check-morning-fx.js
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+
       - name: Create market context
         if: steps.run_scope.outputs.scope != 'data-check'
         run: node scripts/create-market-context.js
@@ -298,7 +306,7 @@ jobs:
   optional-review-report:
     needs: generate-data-and-send-email
     if: >-
-      ${{ always() && !cancelled() && needs.generate-data-and-send-email.outputs.run_scope != 'data-check'
+      ${{ always() && !cancelled() && needs.generate-data-and-send-email.outputs.run_scope == 'daily'
           && vars.FX_REPORT_PUBLISH_MODE != 'automatic'
           && vars.FX_REPORT_GENERATOR != 'currency'
           && vars.FX_REPORT_OPERATIONAL_HOLD != 'true'
@@ -347,12 +355,11 @@ jobs:
   currency-review-report:
     needs: generate-data-and-send-email
     if: >-
-      ${{ always() && !cancelled() && (
+      ${{ always() && !cancelled() && !inputs.recovery_refresh_only && (
           (needs.generate-data-and-send-email.outputs.run_scope == 'data-check'
-            && !inputs.recovery_refresh_only
             && needs.generate-data-and-send-email.result == 'success'
             && needs.generate-data-and-send-email.outputs.dataset_ref != '')
-          || (needs.generate-data-and-send-email.outputs.run_scope != 'data-check'
+          || (needs.generate-data-and-send-email.outputs.run_scope == 'daily'
           && vars.FX_REPORT_GENERATOR == 'currency'
           && vars.FX_REPORT_ENABLED == 'true'
           && vars.FX_REPORT_OPERATIONAL_HOLD != 'true'
@@ -397,7 +404,7 @@ jobs:
         run: python -c "import pypdf; assert pypdf.__version__ == '6.10.0'; print('Official PDF extractor ready')"
       - run: npm ci
       - name: Inspect operating supply without model requests
-        if: needs.generate-data-and-send-email.outputs.run_scope != 'data-check' && vars.FX_REPORT_EXECUTION_MODE != 'execute'
+        if: needs.generate-data-and-send-email.outputs.run_scope == 'daily' && vars.FX_REPORT_EXECUTION_MODE != 'execute'
         run: npm run report:operate -- --action plan
       - name: Check data-only report readiness without model requests
         if: needs.generate-data-and-send-email.outputs.run_scope == 'data-check'
@@ -405,7 +412,7 @@ jobs:
       # A missing/other mode remains plan. No inline interpolation into a shell
       # command; changing this variable alone cannot bypass the DB policy.
       - name: Process authorized original reviews and currency drafts
-        if: needs.generate-data-and-send-email.outputs.run_scope != 'data-check' && vars.FX_REPORT_EXECUTION_MODE == 'execute'
+        if: needs.generate-data-and-send-email.outputs.run_scope == 'daily' && vars.FX_REPORT_EXECUTION_MODE == 'execute'
         run: npm run report:operate -- --action execute
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}

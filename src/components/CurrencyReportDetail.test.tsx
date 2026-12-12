@@ -10,10 +10,14 @@ it('reads the approved publication basis separately from the daily change and om
   const report={...syntheticDbReport('COP','2026-12-08',1),testOnly:false,status:'approved',purpose:'fx_explanation'} as CurrencyReport
   report.facts=[...report.facts.filter(f=>f.id!=='day'),{id:'day',label:'일간',value:-0.16}]
   const markup=renderToStaticMarkup(<CurrencyReportDetail report={report} publication={{generationReason:{
-    purpose:'market',anchorBaseDate:'2026-11-13',periodicDueDate:'2026-11-30',cumulativePct:3.90431,thresholdPct:2,
+    purpose:'market',anchorBaseDate:'2026-11-13',periodicDueDate:'2026-11-30',cumulativePct:3.90431,thresholdPct:2,cumulativeTrigger:true,
   }}} onBack={()=>{}}/>)
   expect(markup).toContain('2026-11-13 비교 기준 대비 페소 3.90% 약세 · 정기 점검 도래')
   expect(markup).toContain('-0.16%')
+  const regular=renderToStaticMarkup(<CurrencyReportDetail report={report} publication={{generationReason:{
+    purpose:'periodic',anchorBaseDate:'2026-11-13',periodicDueDate:'2026-11-30',cumulativePct:3.90431,thresholdPct:2,cumulativeTrigger:false,
+  }}} onBack={()=>{}}/>)
+  expect(regular).toContain('정기 점검');expect(regular).not.toContain('3.90%')
   expect(renderToStaticMarkup(<CurrencyReportDetail report={report} onBack={()=>{}}/>)).not.toContain('발행 배경')
 })
 

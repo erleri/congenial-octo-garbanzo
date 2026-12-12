@@ -9,28 +9,36 @@ const providers: Record<FxPriceSource['provider'], string> = {
   frankfurter_v1:'Frankfurter', exchange_rate_api:'ExchangeRate-API', open_er_api:'Open ER',
   currency_api:'Currency API', alpha_vantage:'Alpha Vantage', hana_bank:'하나은행', unverified_supplemental:'기존 보조 자료', manual_backfill:'수동 보완',
 }
+function carryOrigin(data:ExchangeRateDataset,row:DailyRate|undefined) {
+  if(row?.imputationMethod!=='FFILL')return row
+  const previous=data.dailyRates.reduce<DailyRate|undefined>((latest,candidate)=>
+    candidate.currency===row.currency&&candidate.rateType===row.rateType&&candidate.date<row.date
+    &&candidate.imputationMethod!=='FFILL'&&(!latest||candidate.date>latest.date)?candidate:latest,undefined)
+  return previous?.imputationMethod==='NONE'&&previous.value!==null&&previous.value===row.value?previous:undefined
+}
+
 export function datasetStatus(data: ExchangeRateDataset | null, now=Date.now(), calendar=DEFAULT_FRESHNESS_CALENDAR) {
   if(!data)return {state:'unknown' as const,label:'자료 확인 중',quotes:[]}
   const date=freshnessReferenceDate(now,calendar)
   const quotes=currencies.map(currency=>{
     const row=getDashboardDaily(data.dailyRates,currency,data.baseDate)
     const carried=row?.imputationMethod==='FFILL'
-    const prior=carried?data.dailyRates.reduce<DailyRate|undefined>((latest,candidate)=>
-      candidate.currency===currency&&candidate.rateType==='LOCAL_PER_USD'&&candidate.date<data.baseDate
-      &&candidate.imputationMethod!=='FFILL'&&(!latest||candidate.date>latest.date)?candidate:latest,undefined):undefined
-    const carriedFrom=prior?.imputationMethod==='NONE'&&prior.value!==null&&prior.value===row?.value?prior.date:null
-    const appliedDate=carried?carriedFrom:data.baseDate
+    const appliedDate=carryOrigin(data,row)?.date
+    const carriedFrom=carried?appliedDate??null:null
     const binding=appliedDate?data.priceProvenance?.quotesByDate[appliedDate]?.[currency]:undefined
     const source=binding&&binding.value===row?.value?data.priceProvenance?.sources[binding.sourceId]:undefined
     const previous=currency==='COP'&&source?.bankQuote?.kind==='krw_cross'&&!carried
-      ?getDashboardPreviousDaily(data.dailyRates,currency,data.baseDate):undefined
+      ?carryOrigin(data,getDashboardPreviousDaily(data.dailyRates,currency,data.baseDate)):undefined
+    const priorBinding=previous?data.priceProvenance?.quotesByDate[previous.date]?.COP:undefined
+    const priorBank=priorBinding&&priorBinding.value===previous?.value
+      &&data.priceProvenance?.sources[priorBinding.sourceId]?.bankQuote?.kind==='krw_cross'
     const trm=data.hanaTransition?.krw?.copTrm
     const reference=(basis:string)=>{
       if(!trm||!Number.isFinite(Date.parse(trm.capturedAt))||!(Date.parse(trm.capturedAt)<=Date.parse(data.fetchedAt)))return null
       const matches=trm.observations.filter(p=>p.validFrom<=basis&&basis<=p.validThrough&&Number.isFinite(p.value)&&p.value>0)
       return matches.length===1?matches[0].value:null
     }
-    const copComparison=previous?.imputationMethod==='NONE'&&previous.value&&typeof row?.value==='number'
+    const copComparison=priorBank&&previous?.imputationMethod==='NONE'&&previous.value&&typeof row?.value==='number'
       &&previous.date>=(data.hanaTransition?.krw?.effectiveFrom??'9999-12-31')&&Math.abs(row.value/previous.value-1)>=0.02
       ?{from:previous.date,to:data.baseDate,bankChange:row.value/previous.value-1,trmFrom:reference(previous.date),trmTo:reference(data.baseDate)}:null
     return {currency,source:source?providers[source.provider]:'출처 상세 미기록',providerDate:source?.providerDate??null,

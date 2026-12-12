@@ -8,9 +8,15 @@ language sql stable security definer set search_path='' as $$
   jsonb_strip_nulls(jsonb_build_object(
    'purpose',case when r.validation->'generationReason'->>'purpose' in ('initial','market','periodic','policy') then r.validation->'generationReason'->>'purpose' end,
    'anchorBaseDate',case when r.validation->'generationReason'->>'anchorBaseDate' ~ '^20[0-9]{2}-[0-9]{2}-[0-9]{2}$' then r.validation->'generationReason'->>'anchorBaseDate' end,
+   'comparisonDate',case when r.validation#>>'{generationReason,comparison,date}' ~ '^20[0-9]{2}-[0-9]{2}-[0-9]{2}$' then r.validation#>>'{generationReason,comparison,date}' end,
    'periodicDueDate',case when r.validation->'generationReason'->>'periodicDueDate' ~ '^20[0-9]{2}-[0-9]{2}-[0-9]{2}$' then r.validation->'generationReason'->>'periodicDueDate' end,
    'cumulativePct',case when jsonb_typeof(r.validation->'generationReason'->'cumulativePct')='number' then r.validation->'generationReason'->'cumulativePct' end,
-   'thresholdPct',case when jsonb_typeof(r.validation->'generationReason'->'thresholdPct')='number' then r.validation->'generationReason'->'thresholdPct' end
+   'thresholdPct',case when jsonb_typeof(r.validation->'generationReason'->'thresholdPct')='number' then r.validation->'generationReason'->'thresholdPct' end,
+   'cumulativeTrigger',exists(
+    select 1 from app_private.currency_report_runtime_jobs j
+    where j.run_id=r.id and j.stage='writer' and j.context#>>'{task,currency}'=s.currency
+      and jsonb_typeof(j.context#>'{task,cadence,triggers}')='array'
+      and (j.context#>'{task,cadence,triggers}') ? 'cumulative')
   )) end
  from public.currency_report_public_states s
  join public.currency_reports p on p.currency=s.currency and p.base_date=s.base_date and p.report->>'id'=s.public_id and p.withdrawn_at is null

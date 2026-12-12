@@ -66,9 +66,10 @@ function publicationDescription(report:CurrencyReport,publication:Pick<ReportRes
  if(publication?.reportKind==='special'||report.generationMode==='manual_special')return '스페셜 리포트'
  const periodicDue=reportDate(reason?.periodicDueDate)&&reason.periodicDueDate<=report.baseDate
  const pct=reason?.cumulativePct,threshold=reason?.thresholdPct
- if(typeof pct==='number'&&Number.isFinite(pct)&&typeof threshold==='number'&&Number.isFinite(threshold)&&threshold>0
-  &&Math.abs(pct)>=threshold&&reportDate(reason?.anchorBaseDate)&&reason.anchorBaseDate<report.baseDate){
-  return `${reason.anchorBaseDate} 비교 기준 대비 ${unit} ${Math.abs(pct).toFixed(2)}% ${pct>0?'약세':'강세'}${periodicDue?' · 정기 점검 도래':''}`
+ const comparisonDate=reason?.comparisonDate??reason?.anchorBaseDate
+ if(reason?.cumulativeTrigger===true&&typeof pct==='number'&&Number.isFinite(pct)&&typeof threshold==='number'&&Number.isFinite(threshold)&&threshold>0
+  &&Math.abs(pct)>=threshold&&reportDate(comparisonDate)&&comparisonDate<report.baseDate){
+  return `${comparisonDate} 비교 기준 대비 ${unit} ${Math.abs(pct).toFixed(2)}% ${pct>0?'약세':'강세'}${periodicDue?' · 정기 점검 도래':''}`
  }
  if(reason?.purpose==='initial')return '첫 리포트'
  if(reason?.purpose==='periodic'||report.purpose==='periodic_check'||publication?.reportKind==='periodic')return '정기 점검'

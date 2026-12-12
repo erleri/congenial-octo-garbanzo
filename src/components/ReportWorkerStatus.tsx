@@ -8,7 +8,8 @@ type WorkerState={
 }
 type Freshness={status:string;date:string;baseDate:string|null;syncedAt:string|null;observed:number;carried:number}
 const freshnessLabels:Record<string,string>={ready:'오전 자료 확인',weekend:'주말 · 최근 고시 유지',before_check:'오전 확인 전',
- waiting:'오전 갱신 대기',late:'오전 갱신 확인 필요',partial_data:'일부 통화 자료 확인 필요',carried_only:'신규 고시 확인 필요 · 전부 이월'}
+ waiting:'오전 갱신 대기',late:'오전 갱신 확인 필요',partial_data:'일부 통화 자료 확인 필요',
+ carried_only:'신규 고시 확인 필요 · 전부 이월',partial_carry:'일부 최초 고시 확인 필요 · 이월값 포함'}
 const statusLabels={running:'실행 시작',finished:'정상 종료',waiting:'처리 대기',attention:'확인 필요',failed:'기술 장애'}
 const laneLabels={daily:'정기 실행',followup:'리포트 전용',saved_review:'저장 원고 검토'}
 const stages:Record<string,string>={startup:'시작',configuration:'설정 읽기',connect:'저장소 연결',load_fx:'환율 읽기',

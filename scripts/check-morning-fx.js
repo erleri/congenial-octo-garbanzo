@@ -16,7 +16,7 @@ export async function checkMorningFx(env=process.env,fetchImpl=fetch){
   })
   if(!response.ok)throw Error('fx_observation_unavailable')
   const record=await response.json()
-  if(!['ready','late','waiting','before_check','partial_data','carried_only','weekend'].includes(record?.status))throw Error('invalid_fx_observation')
+  if(!['ready','late','waiting','before_check','partial_data','carried_only','partial_carry','weekend'].includes(record?.status))throw Error('invalid_fx_observation')
   return record
  }
  const github=async(subpath,options={})=>{
@@ -46,7 +46,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const line=`FX morning observation: ${JSON.stringify(result)}`
   console.log(line)
   if(process.env.GITHUB_STEP_SUMMARY)await fs.appendFile(process.env.GITHUB_STEP_SUMMARY,`\n${line}\n`)
-  if(['late','partial_data'].includes(result.status))process.exitCode=2
+  if(['late','partial_data','carried_only','partial_carry'].includes(result.status))process.exitCode=2
  }catch{
   console.error('fx_morning_observation_failed: check the workflow connection and dispatch status')
   process.exitCode=1
