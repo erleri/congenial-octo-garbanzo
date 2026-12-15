@@ -91,6 +91,8 @@ flowchart TD
 
 ```
 
+자료 동기화 뒤 운영 DB는 평일 오전에 저장 상태를 확인합니다. GitHub 보조 작업의 자료 전용 회복 요청은 [오전 확인·복구 흐름도](production-stabilization-20261212.md#오전-확인과-자료-복구)를 참조하세요.
+
 ## 리포트 발행 필요성 판단
 
 [Mermaid 원본](diagrams/04-cadence.mmd) · [확대 그림](diagrams/04-cadence.svg)
