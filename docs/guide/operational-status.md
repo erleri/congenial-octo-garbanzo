@@ -1,6 +1,6 @@
 # 운영 상태 확인표
 
-2026년 12월 12일 운영 배포는 main `82f4186`이며 [Netlify](https://app.netlify.com/projects/latamforex/deploys/6b1d459c9a39025095cab43d)에서 22:01 KST 공개를 확인했습니다. 기존 생성·검토 활성 설정과 공개 승인 절차를 적용하며 평일 오전 자료 복구를 활성화했습니다. 정기 실행의 실제 결과와 미확인 사항은 [운영 안정화 기록](production-stabilization-20261212.md)에 있습니다. 아래는 11월 당시 확인 기록입니다.
+2026년 12월 12일 main `82f4186`의 [운영 배포](https://app.netlify.com/projects/latamforex/deploys/6b1d459c9a39025095cab43d)를 확인했습니다. 12월 14~15일 정상 고시 두 번에서 DB 오전 감시는 제시간에 시작했습니다. 14일 오전 자료 전용 복구는 수동 관측으로 검증됐고, 정기 실행은 23:11에 시작했습니다. 15일은 고시가 있었지만 자정까지 정기 또는 오전 GitHub 실행을 확인하지 못했습니다. [배포 및 실행 근거](production-stabilization-20261212.md#정상-고시-영업일-두-번의-운영-결과). 아래는 11월 당시 확인 기록입니다.
 
 **관측 기준: 2026-11-10~11 운영 PR #28·#29 및 리포트 전용 실행 #4·#6·#8·#10(11월11일 06:54 KST 확인). 실행 코드: `0a033be10ee529a8f18aef326cc3c82b36380cdc`.** 실시간 상태판이 아닌 확인 기록입니다. 현재 상세 결과는 [집필 입력·자동 재개 검증](runtime-storage-recovery.md)에 모읍니다. 앞선 [후속 처리·집계 근거](evidence/followup-usage-production-20261110.json), [저장 정상화 근거](evidence/frozen-storage-production-20261110.json), [11월9일 근거](evidence/operational-snapshot-20261109.json)는 당시 기록으로 보존합니다.
 
