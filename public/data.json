@@ -1,19 +1,7 @@
 {
-  "baseDate": "2027-01-01",
-  "fetchedAt": "2027-01-01T07:00:10.200Z",
+  "baseDate": "2027-01-02",
+  "fetchedAt": "2027-01-02T06:27:03.929Z",
   "dailyRates": [
-    {
-      "currency": "ARS",
-      "year": 2025,
-      "month": 11,
-      "day": 28,
-      "date": "2025-11-28",
-      "rateType": "LOCAL_PER_USD",
-      "value": 1449,
-      "status": "ok",
-      "source": "API",
-      "imputationMethod": "NONE"
-    },
     {
       "currency": "ARS",
       "year": 2025,
@@ -4779,11 +4767,11 @@
       "imputationMethod": "NONE"
     },
     {
-      "currency": "ARS",
+      "date": "2026-12-31",
       "year": 2026,
       "month": 12,
       "day": 31,
-      "date": "2026-12-31",
+      "currency": "ARS",
       "rateType": "LOCAL_PER_USD",
       "value": 1628.5,
       "status": "ok",
@@ -4804,15 +4792,15 @@
     },
     {
       "currency": "ARS",
-      "year": 2025,
-      "month": 11,
-      "day": 28,
-      "date": "2025-11-28",
-      "rateType": "KRW",
-      "value": 1.014258109040718,
+      "year": 2027,
+      "month": 1,
+      "day": 2,
+      "date": "2027-01-02",
+      "rateType": "LOCAL_PER_USD",
+      "value": 1628.5,
       "status": "ok",
-      "source": "API",
-      "imputationMethod": "NONE"
+      "source": "IMPUTED",
+      "imputationMethod": "FFILL"
     },
     {
       "currency": "ARS",
@@ -9579,11 +9567,11 @@
       "imputationMethod": "NONE"
     },
     {
-      "currency": "ARS",
+      "date": "2026-12-31",
       "year": 2026,
       "month": 12,
       "day": 31,
-      "date": "2026-12-31",
+      "currency": "ARS",
       "rateType": "KRW",
       "value": 0.8156892846177464,
       "status": "ok",
@@ -9603,16 +9591,16 @@
       "imputationMethod": "FFILL"
     },
     {
-      "currency": "BRL",
-      "year": 2025,
-      "month": 11,
-      "day": 28,
-      "date": "2025-11-28",
-      "rateType": "LOCAL_PER_USD",
-      "value": 5.3391,
+      "currency": "ARS",
+      "year": 2027,
+      "month": 1,
+      "day": 2,
+      "date": "2027-01-02",
+      "rateType": "KRW",
+      "value": 0.8156892846177464,
       "status": "ok",
-      "source": "API",
-      "imputationMethod": "NONE"
+      "source": "IMPUTED",
+      "imputationMethod": "FFILL"
     },
     {
       "currency": "BRL",
@@ -14379,11 +14367,11 @@
       "imputationMethod": "NONE"
     },
     {
-      "currency": "BRL",
+      "date": "2026-12-31",
       "year": 2026,
       "month": 12,
       "day": 31,
-      "date": "2026-12-31",
+      "currency": "BRL",
       "rateType": "LOCAL_PER_USD",
       "value": 5.717712572285286,
       "status": "ok",
@@ -14404,15 +14392,15 @@
     },
     {
       "currency": "BRL",
-      "year": 2025,
-      "month": 11,
-      "day": 28,
-      "date": "2025-11-28",
-      "rateType": "KRW",
-      "value": 275.26362120956713,
+      "year": 2027,
+      "month": 1,
+      "day": 2,
+      "date": "2027-01-02",
+      "rateType": "LOCAL_PER_USD",
+      "value": 5.717712572285286,
       "status": "ok",
-      "source": "API",
-      "imputationMethod": "NONE"
+      "source": "IMPUTED",
+      "imputationMethod": "FFILL"
     },
     {
       "currency": "BRL",
@@ -19179,11 +19167,11 @@
       "imputationMethod": "NONE"
     },
     {
-      "currency": "BRL",
+      "date": "2026-12-31",
       "year": 2026,
       "month": 12,
       "day": 31,
-      "date": "2026-12-31",
+      "currency": "BRL",
       "rateType": "KRW",
       "value": 232.32192650584355,
       "status": "ok",
@@ -19203,16 +19191,16 @@
       "imputationMethod": "FFILL"
     },
     {
-      "currency": "CLP",
-      "year": 2025,
-      "month": 11,
-      "day": 28,
-      "date": "2025-11-28",
-      "rateType": "LOCAL_PER_USD",
-      "value": 927.4,
+      "currency": "BRL",
+      "year": 2027,
+      "month": 1,
+      "day": 2,
+      "date": "2027-01-02",
+      "rateType": "KRW",
+      "value": 232.32192650584355,
       "status": "ok",
-      "source": "API",
-      "imputationMethod": "NONE"
+      "source": "IMPUTED",
+      "imputationMethod": "FFILL"
     },
     {
       "currency": "CLP",
@@ -23979,11 +23967,11 @@
       "imputationMethod": "NONE"
     },
     {
-      "currency": "CLP",
+      "date": "2026-12-31",
       "year": 2026,
       "month": 12,
       "day": 31,
-      "date": "2026-12-31",
+      "currency": "CLP",
       "rateType": "LOCAL_PER_USD",
       "value": 1026.7692307692307,
       "status": "ok",
@@ -24004,15 +23992,15 @@
     },
     {
       "currency": "CLP",
-      "year": 2025,
-      "month": 11,
-      "day": 28,
-      "date": "2025-11-28",
-      "rateType": "KRW",
-      "value": 1.584709941772698,
+      "year": 2027,
+      "month": 1,
+      "day": 2,
+      "date": "2027-01-02",
+      "rateType": "LOCAL_PER_USD",
+      "value": 1026.7692307692307,
       "status": "ok",
-      "source": "API",
-      "imputationMethod": "NONE"
+      "source": "IMPUTED",
+      "imputationMethod": "FFILL"
     },
     {
       "currency": "CLP",
@@ -28779,11 +28767,11 @@
       "imputationMethod": "NONE"
     },
     {
-      "currency": "CLP",
+      "date": "2026-12-31",
       "year": 2026,
       "month": 12,
       "day": 31,
-      "date": "2026-12-31",
+      "currency": "CLP",
       "rateType": "KRW",
       "value": 1.2937181600239736,
       "status": "ok",
@@ -28803,16 +28791,16 @@
       "imputationMethod": "FFILL"
     },
     {
-      "currency": "COP",
-      "year": 2025,
-      "month": 11,
-      "day": 28,
-      "date": "2025-11-28",
-      "rateType": "LOCAL_PER_USD",
-      "value": 3744.75,
+      "currency": "CLP",
+      "year": 2027,
+      "month": 1,
+      "day": 2,
+      "date": "2027-01-02",
+      "rateType": "KRW",
+      "value": 1.2937181600239736,
       "status": "ok",
-      "source": "API",
-      "imputationMethod": "NONE"
+      "source": "IMPUTED",
+      "imputationMethod": "FFILL"
     },
     {
       "currency": "COP",
@@ -33579,11 +33567,11 @@
       "imputationMethod": "NONE"
     },
     {
-      "currency": "COP",
+      "date": "2026-12-31",
       "year": 2026,
       "month": 12,
       "day": 31,
-      "date": "2026-12-31",
+      "currency": "COP",
       "rateType": "LOCAL_PER_USD",
       "value": 3512.6315789473683,
       "status": "ok",
@@ -33604,15 +33592,15 @@
     },
     {
       "currency": "COP",
-      "year": 2025,
-      "month": 11,
-      "day": 28,
-      "date": "2025-11-28",
-      "rateType": "KRW",
-      "value": 0.39245877561920023,
+      "year": 2027,
+      "month": 1,
+      "day": 2,
+      "date": "2027-01-02",
+      "rateType": "LOCAL_PER_USD",
+      "value": 3512.6315789473683,
       "status": "ok",
-      "source": "API",
-      "imputationMethod": "NONE"
+      "source": "IMPUTED",
+      "imputationMethod": "FFILL"
     },
     {
       "currency": "COP",
@@ -38379,11 +38367,11 @@
       "imputationMethod": "NONE"
     },
     {
-      "currency": "COP",
+      "date": "2026-12-31",
       "year": 2026,
       "month": 12,
       "day": 31,
-      "date": "2026-12-31",
+      "currency": "COP",
       "rateType": "KRW",
       "value": 0.3781637698531615,
       "status": "ok",
@@ -38403,16 +38391,16 @@
       "imputationMethod": "FFILL"
     },
     {
-      "currency": "GTQ",
-      "year": 2025,
-      "month": 11,
-      "day": 28,
-      "date": "2025-11-28",
-      "rateType": "LOCAL_PER_USD",
-      "value": 7.65188319490153,
+      "currency": "COP",
+      "year": 2027,
+      "month": 1,
+      "day": 2,
+      "date": "2027-01-02",
+      "rateType": "KRW",
+      "value": 0.3781637698531615,
       "status": "ok",
-      "source": "API",
-      "imputationMethod": "NONE"
+      "source": "IMPUTED",
+      "imputationMethod": "FFILL"
     },
     {
       "currency": "GTQ",
@@ -43191,11 +43179,11 @@
       "imputationMethod": "FFILL"
     },
     {
-      "currency": "GTQ",
+      "date": "2027-01-01",
       "year": 2027,
       "month": 1,
       "day": 1,
-      "date": "2027-01-01",
+      "currency": "GTQ",
       "rateType": "LOCAL_PER_USD",
       "value": 7.66349299,
       "status": "ok",
@@ -43204,12 +43192,12 @@
     },
     {
       "currency": "GTQ",
-      "year": 2025,
-      "month": 11,
-      "day": 28,
-      "date": "2025-11-28",
-      "rateType": "KRW",
-      "value": 192.06513776624797,
+      "year": 2027,
+      "month": 1,
+      "day": 2,
+      "date": "2027-01-02",
+      "rateType": "LOCAL_PER_USD",
+      "value": 7.66386532,
       "status": "ok",
       "source": "API",
       "imputationMethod": "NONE"
@@ -47991,11 +47979,11 @@
       "imputationMethod": "FFILL"
     },
     {
-      "currency": "GTQ",
+      "date": "2027-01-01",
       "year": 2027,
       "month": 1,
       "day": 1,
-      "date": "2027-01-01",
+      "currency": "GTQ",
       "rateType": "KRW",
       "value": 173.71939864200226,
       "status": "ok",
@@ -48003,13 +47991,13 @@
       "imputationMethod": "NONE"
     },
     {
-      "currency": "MXN",
-      "year": 2025,
-      "month": 11,
-      "day": 28,
-      "date": "2025-11-28",
-      "rateType": "LOCAL_PER_USD",
-      "value": 18.3443,
+      "currency": "GTQ",
+      "year": 2027,
+      "month": 1,
+      "day": 2,
+      "date": "2027-01-02",
+      "rateType": "KRW",
+      "value": 173.6305642685798,
       "status": "ok",
       "source": "API",
       "imputationMethod": "NONE"
@@ -52779,11 +52767,11 @@
       "imputationMethod": "NONE"
     },
     {
-      "currency": "MXN",
+      "date": "2026-12-31",
       "year": 2026,
       "month": 12,
       "day": 31,
-      "date": "2026-12-31",
+      "currency": "MXN",
       "rateType": "LOCAL_PER_USD",
       "value": 20.017996400719852,
       "status": "ok",
@@ -52804,15 +52792,15 @@
     },
     {
       "currency": "MXN",
-      "year": 2025,
-      "month": 11,
-      "day": 28,
-      "date": "2025-11-28",
-      "rateType": "KRW",
-      "value": 80.11534918203475,
+      "year": 2027,
+      "month": 1,
+      "day": 2,
+      "date": "2027-01-02",
+      "rateType": "LOCAL_PER_USD",
+      "value": 20.017996400719852,
       "status": "ok",
-      "source": "API",
-      "imputationMethod": "NONE"
+      "source": "IMPUTED",
+      "imputationMethod": "FFILL"
     },
     {
       "currency": "MXN",
@@ -57579,11 +57567,11 @@
       "imputationMethod": "NONE"
     },
     {
-      "currency": "MXN",
+      "date": "2026-12-31",
       "year": 2026,
       "month": 12,
       "day": 31,
-      "date": "2026-12-31",
+      "currency": "MXN",
       "rateType": "KRW",
       "value": 66.35778993107583,
       "status": "ok",
@@ -57603,16 +57591,16 @@
       "imputationMethod": "FFILL"
     },
     {
-      "currency": "PYG",
-      "year": 2025,
-      "month": 11,
-      "day": 28,
-      "date": "2025-11-28",
-      "rateType": "LOCAL_PER_USD",
-      "value": 6975.238095238095,
+      "currency": "MXN",
+      "year": 2027,
+      "month": 1,
+      "day": 2,
+      "date": "2027-01-02",
+      "rateType": "KRW",
+      "value": 66.35778993107583,
       "status": "ok",
-      "source": "API",
-      "imputationMethod": "NONE"
+      "source": "IMPUTED",
+      "imputationMethod": "FFILL"
     },
     {
       "currency": "PYG",
@@ -62391,11 +62379,11 @@
       "imputationMethod": "FFILL"
     },
     {
-      "currency": "PYG",
+      "date": "2027-01-01",
       "year": 2027,
       "month": 1,
       "day": 1,
-      "date": "2027-01-01",
+      "currency": "PYG",
       "rateType": "LOCAL_PER_USD",
       "value": 6187.84969574,
       "status": "ok",
@@ -62404,12 +62392,12 @@
     },
     {
       "currency": "PYG",
-      "year": 2025,
-      "month": 11,
-      "day": 28,
-      "date": "2025-11-28",
-      "rateType": "KRW",
-      "value": 0.21069675040961225,
+      "year": 2027,
+      "month": 1,
+      "day": 2,
+      "date": "2027-01-02",
+      "rateType": "LOCAL_PER_USD",
+      "value": 6176.2052364,
       "status": "ok",
       "source": "API",
       "imputationMethod": "NONE"
@@ -67191,11 +67179,11 @@
       "imputationMethod": "FFILL"
     },
     {
-      "currency": "PYG",
+      "date": "2027-01-01",
       "year": 2027,
       "month": 1,
       "day": 1,
-      "date": "2027-01-01",
+      "currency": "PYG",
       "rateType": "KRW",
       "value": 0.21514701538993847,
       "status": "ok",
@@ -67203,13 +67191,13 @@
       "imputationMethod": "NONE"
     },
     {
-      "currency": "PEN",
-      "year": 2025,
-      "month": 11,
-      "day": 28,
-      "date": "2025-11-28",
-      "rateType": "LOCAL_PER_USD",
-      "value": 3.3616,
+      "currency": "PYG",
+      "year": 2027,
+      "month": 1,
+      "day": 2,
+      "date": "2027-01-02",
+      "rateType": "KRW",
+      "value": 0.2154528887977224,
       "status": "ok",
       "source": "API",
       "imputationMethod": "NONE"
@@ -71979,11 +71967,11 @@
       "imputationMethod": "NONE"
     },
     {
-      "currency": "PEN",
+      "date": "2026-12-31",
       "year": 2026,
       "month": 12,
       "day": 31,
-      "date": "2026-12-31",
+      "currency": "PEN",
       "rateType": "LOCAL_PER_USD",
       "value": 3.49975,
       "status": "ok",
@@ -72004,15 +71992,15 @@
     },
     {
       "currency": "PEN",
-      "year": 2025,
-      "month": 11,
-      "day": 28,
-      "date": "2025-11-28",
-      "rateType": "KRW",
-      "value": 437.19062351261306,
+      "year": 2027,
+      "month": 1,
+      "day": 2,
+      "date": "2027-01-02",
+      "rateType": "LOCAL_PER_USD",
+      "value": 3.49975,
       "status": "ok",
-      "source": "API",
-      "imputationMethod": "NONE"
+      "source": "IMPUTED",
+      "imputationMethod": "FFILL"
     },
     {
       "currency": "PEN",
@@ -76779,11 +76767,11 @@
       "imputationMethod": "NONE"
     },
     {
-      "currency": "PEN",
+      "date": "2026-12-31",
       "year": 2026,
       "month": 12,
       "day": 31,
-      "date": "2026-12-31",
+      "currency": "PEN",
       "rateType": "KRW",
       "value": 379.55568254875345,
       "status": "ok",
@@ -76803,16 +76791,16 @@
       "imputationMethod": "FFILL"
     },
     {
-      "currency": "CNY",
-      "year": 2025,
-      "month": 11,
-      "day": 28,
-      "date": "2025-11-28",
-      "rateType": "LOCAL_PER_USD",
-      "value": 7.0756,
+      "currency": "PEN",
+      "year": 2027,
+      "month": 1,
+      "day": 2,
+      "date": "2027-01-02",
+      "rateType": "KRW",
+      "value": 379.55568254875345,
       "status": "ok",
-      "source": "API",
-      "imputationMethod": "NONE"
+      "source": "IMPUTED",
+      "imputationMethod": "FFILL"
     },
     {
       "currency": "CNY",
@@ -81591,11 +81579,11 @@
       "imputationMethod": "NONE"
     },
     {
-      "currency": "CNY",
+      "date": "2027-01-01",
       "year": 2027,
       "month": 1,
       "day": 1,
-      "date": "2027-01-01",
+      "currency": "CNY",
       "rateType": "LOCAL_PER_USD",
       "value": 6.6763,
       "status": "ok",
@@ -81604,12 +81592,12 @@
     },
     {
       "currency": "CNY",
-      "year": 2025,
-      "month": 11,
-      "day": 28,
-      "date": "2025-11-28",
-      "rateType": "KRW",
-      "value": 207.7081802249986,
+      "year": 2027,
+      "month": 1,
+      "day": 2,
+      "date": "2027-01-02",
+      "rateType": "LOCAL_PER_USD",
+      "value": 6.6795,
       "status": "ok",
       "source": "API",
       "imputationMethod": "NONE"
@@ -86391,11 +86379,11 @@
       "imputationMethod": "NONE"
     },
     {
-      "currency": "CNY",
+      "date": "2027-01-01",
       "year": 2027,
       "month": 1,
       "day": 1,
-      "date": "2027-01-01",
+      "currency": "CNY",
       "rateType": "KRW",
       "value": 199.40646671359883,
       "status": "ok",
@@ -86403,13 +86391,13 @@
       "imputationMethod": "NONE"
     },
     {
-      "currency": "UYU",
-      "year": 2025,
-      "month": 11,
-      "day": 28,
-      "date": "2025-11-28",
-      "rateType": "LOCAL_PER_USD",
-      "value": 39.73955507325014,
+      "currency": "CNY",
+      "year": 2027,
+      "month": 1,
+      "day": 2,
+      "date": "2027-01-02",
+      "rateType": "KRW",
+      "value": 199.21869301444718,
       "status": "ok",
       "source": "API",
       "imputationMethod": "NONE"
@@ -91191,11 +91179,11 @@
       "imputationMethod": "FFILL"
     },
     {
-      "currency": "UYU",
+      "date": "2027-01-01",
       "year": 2027,
       "month": 1,
       "day": 1,
-      "date": "2027-01-01",
+      "currency": "UYU",
       "rateType": "LOCAL_PER_USD",
       "value": 41.47726269,
       "status": "ok",
@@ -91204,12 +91192,12 @@
     },
     {
       "currency": "UYU",
-      "year": 2025,
-      "month": 11,
-      "day": 28,
-      "date": "2025-11-28",
-      "rateType": "KRW",
-      "value": 36.98229628618241,
+      "year": 2027,
+      "month": 1,
+      "day": 2,
+      "date": "2027-01-02",
+      "rateType": "LOCAL_PER_USD",
+      "value": 41.39225944,
       "status": "ok",
       "source": "API",
       "imputationMethod": "NONE"
@@ -95991,11 +95979,11 @@
       "imputationMethod": "FFILL"
     },
     {
-      "currency": "UYU",
+      "date": "2027-01-01",
       "year": 2027,
       "month": 1,
       "day": 1,
-      "date": "2027-01-01",
+      "currency": "UYU",
       "rateType": "KRW",
       "value": 32.09704082137923,
       "status": "ok",
@@ -96003,13 +95991,13 @@
       "imputationMethod": "NONE"
     },
     {
-      "currency": "USD",
-      "year": 2025,
-      "month": 11,
-      "day": 28,
-      "date": "2025-11-28",
-      "rateType": "LOCAL_PER_USD",
-      "value": 1,
+      "currency": "UYU",
+      "year": 2027,
+      "month": 1,
+      "day": 2,
+      "date": "2027-01-02",
+      "rateType": "KRW",
+      "value": 32.14807014627661,
       "status": "ok",
       "source": "API",
       "imputationMethod": "NONE"
@@ -100791,11 +100779,11 @@
       "imputationMethod": "NONE"
     },
     {
-      "currency": "USD",
+      "date": "2027-01-01",
       "year": 2027,
       "month": 1,
       "day": 1,
-      "date": "2027-01-01",
+      "currency": "USD",
       "rateType": "LOCAL_PER_USD",
       "value": 1,
       "status": "ok",
@@ -100804,12 +100792,12 @@
     },
     {
       "currency": "USD",
-      "year": 2025,
-      "month": 11,
-      "day": 28,
-      "date": "2025-11-28",
-      "rateType": "KRW",
-      "value": 1469.66,
+      "year": 2027,
+      "month": 1,
+      "day": 2,
+      "date": "2027-01-02",
+      "rateType": "LOCAL_PER_USD",
+      "value": 1,
       "status": "ok",
       "source": "API",
       "imputationMethod": "NONE"
@@ -105591,13 +105579,25 @@
       "imputationMethod": "NONE"
     },
     {
-      "currency": "USD",
+      "date": "2027-01-01",
       "year": 2027,
       "month": 1,
       "day": 1,
-      "date": "2027-01-01",
+      "currency": "USD",
       "rateType": "KRW",
       "value": 1331.29739372,
+      "status": "ok",
+      "source": "API",
+      "imputationMethod": "NONE"
+    },
+    {
+      "currency": "USD",
+      "year": 2027,
+      "month": 1,
+      "day": 2,
+      "date": "2027-01-02",
+      "rateType": "KRW",
+      "value": 1330.68125999,
       "status": "ok",
       "source": "API",
       "imputationMethod": "NONE"
@@ -126969,7 +126969,7 @@
       "year": 2027,
       "month": 1,
       "rateType": "LOCAL_PER_USD",
-      "value": 7.66349299,
+      "value": 7.6636791550000005,
       "status": "ok",
       "source": "API",
       "imputationMethod": "NONE"
@@ -126979,7 +126979,7 @@
       "year": 2027,
       "month": 1,
       "rateType": "KRW",
-      "value": 173.71939864200226,
+      "value": 173.67498145529103,
       "status": "ok",
       "source": "API",
       "imputationMethod": "NONE"
@@ -135609,7 +135609,7 @@
       "year": 2027,
       "month": 1,
       "rateType": "LOCAL_PER_USD",
-      "value": 6187.84969574,
+      "value": 6182.02746607,
       "status": "ok",
       "source": "API",
       "imputationMethod": "NONE"
@@ -135619,7 +135619,7 @@
       "year": 2027,
       "month": 1,
       "rateType": "KRW",
-      "value": 0.21514701538993847,
+      "value": 0.21529995209383043,
       "status": "ok",
       "source": "API",
       "imputationMethod": "NONE"
@@ -144249,7 +144249,7 @@
       "year": 2027,
       "month": 1,
       "rateType": "LOCAL_PER_USD",
-      "value": 6.6763,
+      "value": 6.6779,
       "status": "ok",
       "source": "API",
       "imputationMethod": "NONE"
@@ -144259,7 +144259,7 @@
       "year": 2027,
       "month": 1,
       "rateType": "KRW",
-      "value": 199.40646671359883,
+      "value": 199.312579864023,
       "status": "ok",
       "source": "API",
       "imputationMethod": "NONE"
@@ -148569,7 +148569,7 @@
       "year": 2027,
       "month": 1,
       "rateType": "LOCAL_PER_USD",
-      "value": 41.47726269,
+      "value": 41.434761065000004,
       "status": "ok",
       "source": "API",
       "imputationMethod": "NONE"
@@ -148579,7 +148579,7 @@
       "year": 2027,
       "month": 1,
       "rateType": "KRW",
-      "value": 32.09704082137923,
+      "value": 32.122555483827924,
       "status": "ok",
       "source": "API",
       "imputationMethod": "NONE"
@@ -152899,7 +152899,7 @@
       "year": 2027,
       "month": 1,
       "rateType": "KRW",
-      "value": 1331.29739372,
+      "value": 1330.989326855,
       "status": "ok",
       "source": "API",
       "imputationMethod": "NONE"
@@ -153147,17 +153147,17 @@
     {
       "label": "2일",
       "values": {
-        "KRW": null,
-        "BRL": null,
-        "COP": null,
-        "CLP": null,
-        "PEN": null,
-        "ARS": null,
-        "MXN": null,
-        "PYG": null,
-        "GTQ": null,
-        "UYU": null,
-        "CNY": null,
+        "KRW": 1330.68125999,
+        "BRL": 5.717712572285286,
+        "COP": 3512.6315789473683,
+        "CLP": 1026.7692307692307,
+        "PEN": 3.49975,
+        "ARS": 1628.5,
+        "MXN": 20.017996400719852,
+        "PYG": 6176.2052364,
+        "GTQ": 7.66386532,
+        "UYU": 41.39225944,
+        "CNY": 6.6795,
         "OIL": null
       },
       "isPercent": false
@@ -153687,17 +153687,17 @@
     {
       "label": "평균(실적)",
       "values": {
-        "KRW": 1331.29739372,
+        "KRW": 1330.989326855,
         "BRL": 5.717712572285286,
         "COP": 3512.6315789473683,
         "CLP": 1026.7692307692307,
         "PEN": 3.49975,
         "ARS": 1628.5,
         "MXN": 20.017996400719852,
-        "PYG": 6187.84969574,
-        "GTQ": 7.66349299,
-        "UYU": 41.47726269,
-        "CNY": 6.6763,
+        "PYG": 6182.02746607,
+        "GTQ": 7.6636791550000005,
+        "UYU": 41.434761065000004,
+        "CNY": 6.6779,
         "OIL": null
       },
       "isPercent": false
@@ -153705,17 +153705,17 @@
     {
       "label": "누적(1월~현재)",
       "values": {
-        "KRW": 1331.29739372,
+        "KRW": 1330.989326855,
         "BRL": 5.717712572285286,
         "COP": 3512.6315789473683,
         "CLP": 1026.7692307692307,
         "PEN": 3.49975,
         "ARS": 1628.5,
         "MXN": 20.017996400719852,
-        "PYG": 6187.84969574,
-        "GTQ": 7.66349299,
-        "UYU": 41.47726269,
-        "CNY": 6.6763,
+        "PYG": 6182.02746607,
+        "GTQ": 7.6636791550000005,
+        "UYU": 41.434761065000004,
+        "CNY": 6.6779,
         "OIL": null
       },
       "isPercent": false
@@ -153759,17 +153759,17 @@
     {
       "label": "이동",
       "values": {
-        "KRW": 1334.3406285660642,
+        "KRW": 1334.2379396110643,
         "BRL": 5.6872736415577805,
         "COP": 3449.914846884188,
         "CLP": 1017.8081130059162,
         "PEN": 3.4732136865663086,
         "ARS": 1603.7805858533623,
         "MXN": 19.599858923136797,
-        "PYG": 6221.436746563105,
-        "GTQ": 7.6551107224551975,
-        "UYU": 41.11217539197491,
-        "CNY": 6.681882222222224,
+        "PYG": 6219.496003339772,
+        "GTQ": 7.655172777455198,
+        "UYU": 41.098008183641575,
+        "CNY": 6.682415555555557,
         "OIL": null
       },
       "isPercent": false
@@ -153777,17 +153777,17 @@
     {
       "label": "이동 대비",
       "values": {
-        "KRW": 0.0022859166257064786,
+        "KRW": 0.0024407504181423933,
         "BRL": -0.005323620301420629,
         "COP": -0.01785462854660509,
         "CLP": -0.008727489580692895,
         "PEN": -0.0075823454343000385,
         "ARS": -0.01517925339062803,
         "MXN": -0.020888078367724116,
-        "PYG": 0.005427903468021773,
-        "GTQ": -0.0010937920287446396,
-        "UYU": -0.00880210684957077,
-        "CNY": 0.0008361251325170026,
+        "PYG": 0.0060608817213152096,
+        "GTQ": -0.0011099600300010489,
+        "UYU": -0.008127303565963705,
+        "CNY": 0.0006761939465335983,
         "OIL": null
       },
       "isPercent": true
@@ -153813,17 +153813,17 @@
     {
       "label": "전년 동월 대비",
       "values": {
-        "KRW": -0.08633477431425664,
+        "KRW": -0.0865461996374521,
         "BRL": 0.06906393391518782,
         "COP": -0.04800729794902479,
         "CLP": 0.16357723905928412,
         "PEN": 0.042377409971881046,
         "ARS": 0.12559431056772924,
         "MXN": 0.13174671668559804,
-        "PYG": -0.07117739719305037,
-        "GTQ": 0.0003614762330778423,
-        "UYU": 0.07219634999361774,
-        "CNY": -0.04239123997349703,
+        "PYG": -0.07205133867226127,
+        "GTQ": 0.0003857774615733227,
+        "UYU": 0.07109767365293472,
+        "CNY": -0.04216174549061845,
         "OIL": null
       },
       "isPercent": true
@@ -153832,6 +153832,23 @@
   "priceProvenance": {
     "version": "fx-price-provenance/1",
     "sources": {
+      "s23": {
+        "provider": "currency_api",
+        "endpoint": "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@2025-12-01/v1/currencies/usd.json",
+        "capturedAt": "2027-01-02T06:26:54.541Z",
+        "responseSha256": "054562e96b48396487001b47a6126a96b0132e8eb0d2cd73f8b7b8a0aa67e455",
+        "digestMeaning": "parsed_json",
+        "providerUpdatedAt": null,
+        "providerDate": "2025-12-01",
+        "dateMeaning": "provider_payload_date",
+        "priceKind": "conversion_reference",
+        "providerTimestampLocal": null,
+        "providerTimeZone": null,
+        "observedAt": null,
+        "localSessionDate": null,
+        "origin": "response",
+        "transport": "direct"
+      },
       "s2": {
         "provider": "unverified_supplemental",
         "endpoint": null,
@@ -153849,27 +153866,10 @@
         "origin": "injected_without_source_record",
         "transport": "unknown"
       },
-      "s23": {
-        "provider": "currency_api",
-        "endpoint": "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@2025-12-01/v1/currencies/usd.json",
-        "capturedAt": "2027-01-01T07:00:01.244Z",
-        "responseSha256": "054562e96b48396487001b47a6126a96b0132e8eb0d2cd73f8b7b8a0aa67e455",
-        "digestMeaning": "parsed_json",
-        "providerUpdatedAt": null,
-        "providerDate": "2025-12-01",
-        "dateMeaning": "provider_payload_date",
-        "priceKind": "conversion_reference",
-        "providerTimestampLocal": null,
-        "providerTimeZone": null,
-        "observedAt": null,
-        "localSessionDate": null,
-        "origin": "response",
-        "transport": "direct"
-      },
       "s24": {
         "provider": "currency_api",
         "endpoint": "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@2026-01-02/v1/currencies/usd.json",
-        "capturedAt": "2027-01-01T07:00:01.109Z",
+        "capturedAt": "2027-01-02T06:26:54.539Z",
         "responseSha256": "60830733943cf746407966cacfc1a65030ca0813faf35039658456b74ada1980",
         "digestMeaning": "parsed_json",
         "providerUpdatedAt": null,
@@ -153886,7 +153886,7 @@
       "s25": {
         "provider": "currency_api",
         "endpoint": "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@2026-02-02/v1/currencies/usd.json",
-        "capturedAt": "2027-01-01T07:00:01.095Z",
+        "capturedAt": "2027-01-02T06:26:54.539Z",
         "responseSha256": "2da3542b517ce55ed38a7fcf008259d1e58a70f4ca21b39d29c40dfe04d11d4c",
         "digestMeaning": "parsed_json",
         "providerUpdatedAt": null,
@@ -153903,7 +153903,7 @@
       "s26": {
         "provider": "currency_api",
         "endpoint": "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@2026-03-02/v1/currencies/usd.json",
-        "capturedAt": "2027-01-01T07:00:01.109Z",
+        "capturedAt": "2027-01-02T06:26:54.537Z",
         "responseSha256": "5325ef626adb0101a87bd58d3fbb87fae7f92d1a5cbac91d3c08682b720933e6",
         "digestMeaning": "parsed_json",
         "providerUpdatedAt": null,
@@ -153920,7 +153920,7 @@
       "s27": {
         "provider": "currency_api",
         "endpoint": "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@2026-04-01/v1/currencies/usd.json",
-        "capturedAt": "2027-01-01T07:00:01.110Z",
+        "capturedAt": "2027-01-02T06:26:54.541Z",
         "responseSha256": "db7eed8eadd3c57ead6a9a747798b33a65b06d7d9a57cd6af5315b93032973ca",
         "digestMeaning": "parsed_json",
         "providerUpdatedAt": null,
@@ -153937,7 +153937,7 @@
       "s28": {
         "provider": "currency_api",
         "endpoint": "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@2026-05-04/v1/currencies/usd.json",
-        "capturedAt": "2027-01-01T07:00:01.097Z",
+        "capturedAt": "2027-01-02T06:26:54.541Z",
         "responseSha256": "e7845d089d141d58da3d1b09b929668b176e06ee2cb0463347e10487e491c0eb",
         "digestMeaning": "parsed_json",
         "providerUpdatedAt": null,
@@ -153954,7 +153954,7 @@
       "s29": {
         "provider": "currency_api",
         "endpoint": "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@2026-06-01/v1/currencies/usd.json",
-        "capturedAt": "2027-01-01T07:00:01.113Z",
+        "capturedAt": "2027-01-02T06:26:54.540Z",
         "responseSha256": "0127db1d796a269950c63bb45ededcb5d4dab353f5e25dac1c07f5c507650d99",
         "digestMeaning": "parsed_json",
         "providerUpdatedAt": null,
@@ -153971,7 +153971,7 @@
       "s30": {
         "provider": "currency_api",
         "endpoint": "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@2026-07-01/v1/currencies/usd.json",
-        "capturedAt": "2027-01-01T07:00:01.098Z",
+        "capturedAt": "2027-01-02T06:26:54.539Z",
         "responseSha256": "1db33aef5131458700ede27583b06d45a10f32eb7ad83f864b088cb03ac07ab7",
         "digestMeaning": "parsed_json",
         "providerUpdatedAt": null,
@@ -153988,7 +153988,7 @@
       "s31": {
         "provider": "currency_api",
         "endpoint": "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@2026-08-03/v1/currencies/usd.json",
-        "capturedAt": "2027-01-01T07:00:01.110Z",
+        "capturedAt": "2027-01-02T06:26:54.541Z",
         "responseSha256": "a6a06f66df7ab05b28678e4a35d9be1872400f64d5fe42efc5ef984c83c51a29",
         "digestMeaning": "parsed_json",
         "providerUpdatedAt": null,
@@ -154005,7 +154005,7 @@
       "s32": {
         "provider": "currency_api",
         "endpoint": "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@2026-09-01/v1/currencies/usd.json",
-        "capturedAt": "2027-01-01T07:00:01.096Z",
+        "capturedAt": "2027-01-02T06:26:54.540Z",
         "responseSha256": "70645108a82524791531a087f04428873838030b91663d4db7678a8338802070",
         "digestMeaning": "parsed_json",
         "providerUpdatedAt": null,
@@ -154022,7 +154022,7 @@
       "s33": {
         "provider": "currency_api",
         "endpoint": "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@2026-10-01/v1/currencies/usd.json",
-        "capturedAt": "2027-01-01T07:00:01.110Z",
+        "capturedAt": "2027-01-02T06:26:54.540Z",
         "responseSha256": "413380195fb6a36d1fe8ac17cc92cb7b9059dd3e02bd8e008f28839c4f616e4a",
         "digestMeaning": "parsed_json",
         "providerUpdatedAt": null,
@@ -154890,18 +154890,18 @@
           "bulletin": null
         }
       },
-      "s219": {
+      "rc3601e74d21ad220a14d76ec25d6f86bc520e17fb56d912575adcd7709af7598": {
         "provider": "hana_bank",
         "endpoint": "https://www.kebhana.com/cms/rate/wpfxd651_10i_01.do",
         "capturedAt": "2027-01-01T06:59:55.704Z",
         "responseSha256": "ad95880e38f1faea9e7da62f64624b9212b2f6870d1f2588c372e3504df3c3ae",
         "digestMeaning": "parsed_json",
-        "providerDate": "2026-12-31",
         "providerUpdatedAt": null,
         "providerTimestampLocal": null,
-        "providerTimeZone": "Asia/Seoul",
+        "providerDate": "2026-12-31",
         "dateMeaning": "provider_payload_date",
         "priceKind": "conversion_reference",
+        "providerTimeZone": "Asia/Seoul",
         "observedAt": null,
         "localSessionDate": null,
         "origin": "response",
@@ -154916,7 +154916,7 @@
       "s1": {
         "provider": "frankfurter_v1",
         "endpoint": "https://api.frankfurter.dev/v1",
-        "capturedAt": "2027-01-01T07:00:00.284Z",
+        "capturedAt": "2027-01-02T06:26:53.380Z",
         "responseSha256": "39bc4cc5c0df25183e06922b271cf37543f55de663bc24f864b48e6fb99a3656",
         "digestMeaning": "parsed_json",
         "providerUpdatedAt": null,
@@ -155813,18 +155813,18 @@
           "usdKrw": "1,332.80"
         }
       },
-      "s214": {
+      "r601f6dff9fb216f8c759a90c3388b35ac11ad113273f6842d201e3e8b6bc0499": {
         "provider": "hana_bank",
         "endpoint": "https://www.kebhana.com/cms/rate/wpfxd651_01i_01.do",
         "capturedAt": "2027-01-01T06:59:54.851Z",
         "responseSha256": "f6ade6403761052f157308d813835cfca05b19f23db5cc2f78e34223e97419a3",
         "digestMeaning": "parsed_json",
-        "providerDate": "2026-12-31",
         "providerUpdatedAt": "2026-12-30T23:24:32.000Z",
         "providerTimestampLocal": "2026-12-31 08:24:32",
-        "providerTimeZone": "Asia/Seoul",
+        "providerDate": "2026-12-31",
         "dateMeaning": "provider_payload_date",
         "priceKind": "conversion_reference",
+        "providerTimeZone": "Asia/Seoul",
         "observedAt": null,
         "localSessionDate": null,
         "origin": "response",
@@ -156533,18 +156533,18 @@
           "usdKrw": "1,332.80"
         }
       },
-      "s216": {
+      "raf20341bbb1ffb736a15ddd52c0912301678f67f522fd349ec90c1716903e47d": {
         "provider": "hana_bank",
         "endpoint": "https://www.kebhana.com/cms/rate/wpfxd651_01i_01.do",
         "capturedAt": "2027-01-01T06:59:54.851Z",
         "responseSha256": "b51a25f59d4a3fcb3bad3604236089458678e9f9c29a7162507f55ed5cddbfee",
         "digestMeaning": "parsed_json",
-        "providerDate": "2026-12-31",
         "providerUpdatedAt": "2026-12-30T23:24:32.000Z",
         "providerTimestampLocal": "2026-12-31 08:24:32",
-        "providerTimeZone": "Asia/Seoul",
+        "providerDate": "2026-12-31",
         "dateMeaning": "provider_payload_date",
         "priceKind": "conversion_reference",
+        "providerTimeZone": "Asia/Seoul",
         "observedAt": null,
         "localSessionDate": null,
         "origin": "response",
@@ -157253,18 +157253,18 @@
           "usdKrw": "1,332.80"
         }
       },
-      "s217": {
+      "r0727b14f2973e059871bef1b165a955ce1183046443d1ad6582453c116945eb9": {
         "provider": "hana_bank",
         "endpoint": "https://www.kebhana.com/cms/rate/wpfxd651_01i_01.do",
         "capturedAt": "2027-01-01T06:59:54.851Z",
         "responseSha256": "9b1253bcd5ea9a419ea67c4163a0a25c79b861cb88a336e756a670511e0c8799",
         "digestMeaning": "parsed_json",
-        "providerDate": "2026-12-31",
         "providerUpdatedAt": "2026-12-30T23:24:32.000Z",
         "providerTimestampLocal": "2026-12-31 08:24:32",
-        "providerTimeZone": "Asia/Seoul",
+        "providerDate": "2026-12-31",
         "dateMeaning": "provider_payload_date",
         "priceKind": "conversion_reference",
+        "providerTimeZone": "Asia/Seoul",
         "observedAt": null,
         "localSessionDate": null,
         "origin": "response",
@@ -157297,7 +157297,7 @@
       "s34": {
         "provider": "currency_api",
         "endpoint": "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@2026-11-02/v1/currencies/usd.json",
-        "capturedAt": "2027-01-01T07:00:01.097Z",
+        "capturedAt": "2027-01-02T06:26:54.541Z",
         "responseSha256": "971a3dd899d633d8bf19659a7999c3d9b530935277088ea462ceb1ee16fe7cc8",
         "digestMeaning": "parsed_json",
         "providerUpdatedAt": null,
@@ -157501,7 +157501,7 @@
       "s35": {
         "provider": "currency_api",
         "endpoint": "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@2026-12-01/v1/currencies/usd.json",
-        "capturedAt": "2027-01-01T07:00:01.110Z",
+        "capturedAt": "2027-01-02T06:26:54.541Z",
         "responseSha256": "982d08582b241886e4e190558024c1fd8a0b516d1be376b9a925b38114b4e45b",
         "digestMeaning": "parsed_json",
         "providerUpdatedAt": null,
@@ -157991,14 +157991,31 @@
         "origin": "response",
         "transport": "direct"
       },
-      "s38": {
+      "ree52775cc6f5b98a10906e415321de864bc60ef441fe2cd4c4d842116c7fa04a": {
         "provider": "currency_api",
         "endpoint": "https://latest.currency-api.pages.dev/v1/currencies",
         "capturedAt": "2027-01-01T07:00:00.345Z",
         "responseSha256": "0eae2a35fb6fc97105875c2547a158034cef04a403f9b658c3d7f7d6baea1e9d",
         "digestMeaning": "parsed_json",
         "providerUpdatedAt": null,
+        "providerTimestampLocal": null,
         "providerDate": "2027-01-01",
+        "dateMeaning": "provider_payload_date",
+        "priceKind": "conversion_reference",
+        "providerTimeZone": null,
+        "observedAt": null,
+        "localSessionDate": null,
+        "origin": "response",
+        "transport": "direct"
+      },
+      "s38": {
+        "provider": "currency_api",
+        "endpoint": "https://latest.currency-api.pages.dev/v1/currencies",
+        "capturedAt": "2027-01-02T06:26:53.463Z",
+        "responseSha256": "aa2ab96ad9340cac4d4e776625497e684b63f0525e6c874b35884610da1e9584",
+        "digestMeaning": "parsed_json",
+        "providerUpdatedAt": null,
+        "providerDate": "2027-01-02",
         "dateMeaning": "provider_payload_date",
         "priceKind": "conversion_reference",
         "providerTimestampLocal": null,
@@ -158704,18 +158721,18 @@
           "usdKrw": "1,332.80"
         }
       },
-      "s215": {
+      "r7bd8a734d718339e84e816f2ee0ee5074816ec662c00f0fb1b3fba0e9acf016a": {
         "provider": "hana_bank",
         "endpoint": "https://www.kebhana.com/cms/rate/wpfxd651_01i_01.do",
         "capturedAt": "2027-01-01T06:59:54.851Z",
         "responseSha256": "1ac8d00320fed3c8571766e47c81ef79644da3be3da399bca1c4f5ea3f43e624",
         "digestMeaning": "parsed_json",
-        "providerDate": "2026-12-31",
         "providerUpdatedAt": "2026-12-30T23:24:32.000Z",
         "providerTimestampLocal": "2026-12-31 08:24:32",
-        "providerTimeZone": "Asia/Seoul",
+        "providerDate": "2026-12-31",
         "dateMeaning": "provider_payload_date",
         "priceKind": "conversion_reference",
+        "providerTimeZone": "Asia/Seoul",
         "observedAt": null,
         "localSessionDate": null,
         "origin": "response",
@@ -158889,7 +158906,7 @@
           "bulletin": null
         }
       },
-      "s192": {
+      "s197": {
         "provider": "hana_bank",
         "endpoint": "https://www.kebhana.com/cms/rate/wpfxd651_10i_01.do",
         "capturedAt": "2026-12-02T16:29:20.299Z",
@@ -158912,7 +158929,7 @@
           "bulletin": null
         }
       },
-      "s193": {
+      "s198": {
         "provider": "hana_bank",
         "endpoint": "https://www.kebhana.com/cms/rate/wpfxd651_10i_01.do",
         "capturedAt": "2026-12-02T16:29:22.208Z",
@@ -158935,7 +158952,7 @@
           "bulletin": null
         }
       },
-      "s194": {
+      "s199": {
         "provider": "hana_bank",
         "endpoint": "https://www.kebhana.com/cms/rate/wpfxd651_10i_01.do",
         "capturedAt": "2026-12-02T16:29:24.455Z",
@@ -159142,7 +159159,7 @@
           "bulletin": null
         }
       },
-      "s203": {
+      "s208": {
         "provider": "hana_bank",
         "endpoint": "https://www.kebhana.com/cms/rate/wpfxd651_10i_01.do",
         "capturedAt": "2026-12-15T19:34:31.510Z",
@@ -159395,18 +159412,18 @@
           "bulletin": null
         }
       },
-      "s218": {
+      "r1367c8ecdf1c61e0d9fc6098ee46f4aec2fcee96438ff0d23470135d2042b6ca": {
         "provider": "hana_bank",
         "endpoint": "https://www.kebhana.com/cms/rate/wpfxd651_10i_01.do",
         "capturedAt": "2027-01-01T06:59:55.704Z",
         "responseSha256": "d57aa561a10423e84b4e3ade2bea0917282f4619edda2acaf906d2ee5530c009",
         "digestMeaning": "parsed_json",
-        "providerDate": "2026-12-31",
         "providerUpdatedAt": null,
         "providerTimestampLocal": null,
-        "providerTimeZone": "Asia/Seoul",
+        "providerDate": "2026-12-31",
         "dateMeaning": "provider_payload_date",
         "priceKind": "conversion_reference",
+        "providerTimeZone": "Asia/Seoul",
         "observedAt": null,
         "localSessionDate": null,
         "origin": "response",
@@ -160081,14 +160098,31 @@
         "origin": "response",
         "transport": "direct"
       },
-      "s36": {
+      "r99feaf144b6683ab59de6697e088f8e7c82b51723d2a3384fcda6a0246b652c5": {
         "provider": "exchange_rate_api",
         "endpoint": "https://v6.exchangerate-api.com/v6",
         "capturedAt": "2027-01-01T07:00:00.466Z",
         "responseSha256": "c6520915f4ca138a1acc31eab98166769725f73eb949eaea2faedb0b922e078c",
         "digestMeaning": "parsed_json",
         "providerUpdatedAt": "2027-01-01T00:00:01.000Z",
+        "providerTimestampLocal": null,
         "providerDate": "2027-01-01",
+        "dateMeaning": "utc_update_date",
+        "priceKind": "conversion_reference",
+        "providerTimeZone": null,
+        "observedAt": null,
+        "localSessionDate": null,
+        "origin": "response",
+        "transport": "direct"
+      },
+      "s36": {
+        "provider": "exchange_rate_api",
+        "endpoint": "https://v6.exchangerate-api.com/v6",
+        "capturedAt": "2027-01-02T06:26:53.517Z",
+        "responseSha256": "68e9ab82d5d7d5eff665c34105546fe1dc01294dfc6b7408fc2f1e7b46ba10da",
+        "digestMeaning": "parsed_json",
+        "providerUpdatedAt": "2027-01-02T00:00:01.000Z",
+        "providerDate": "2027-01-02",
         "dateMeaning": "utc_update_date",
         "priceKind": "conversion_reference",
         "providerTimestampLocal": null,
@@ -160100,48 +160134,6 @@
       }
     },
     "quotesByDate": {
-      "2025-11-28": {
-        "ARS": {
-          "sourceId": "s2",
-          "value": 1449
-        },
-        "BRL": {
-          "sourceId": "s1",
-          "value": 5.3391
-        },
-        "CLP": {
-          "sourceId": "s2",
-          "value": 927.4
-        },
-        "COP": {
-          "sourceId": "s2",
-          "value": 3744.75
-        },
-        "GTQ": {
-          "sourceId": "s39",
-          "value": 7.65188319490153
-        },
-        "MXN": {
-          "sourceId": "s1",
-          "value": 18.3443
-        },
-        "PYG": {
-          "sourceId": "s39",
-          "value": 6975.238095238095
-        },
-        "PEN": {
-          "sourceId": "s2",
-          "value": 3.3616
-        },
-        "CNY": {
-          "sourceId": "s1",
-          "value": 7.0756
-        },
-        "UYU": {
-          "sourceId": "s39",
-          "value": 39.73955507325014
-        }
-      },
       "2025-12-01": {
         "ARS": {
           "sourceId": "s23",
@@ -165456,7 +165448,7 @@
           "value": 19.65845793022574
         },
         "PEN": {
-          "sourceId": "s192",
+          "sourceId": "s197",
           "value": 3.4765
         },
         "CNY": {
@@ -165494,7 +165486,7 @@
           "value": 6418.72573853
         },
         "PEN": {
-          "sourceId": "s193",
+          "sourceId": "s198",
           "value": 3.47225
         },
         "CNY": {
@@ -165536,7 +165528,7 @@
           "value": 6384.997412
         },
         "PEN": {
-          "sourceId": "s194",
+          "sourceId": "s199",
           "value": 3.4807
         },
         "CNY": {
@@ -165930,7 +165922,7 @@
           "value": 6300.11587888
         },
         "PEN": {
-          "sourceId": "s203",
+          "sourceId": "s208",
           "value": 3.47425
         },
         "CNY": {
@@ -166400,27 +166392,27 @@
       },
       "2026-12-31": {
         "ARS": {
-          "sourceId": "s219",
+          "sourceId": "rc3601e74d21ad220a14d76ec25d6f86bc520e17fb56d912575adcd7709af7598",
           "value": 1628.5
         },
         "BRL": {
-          "sourceId": "s214",
+          "sourceId": "r601f6dff9fb216f8c759a90c3388b35ac11ad113273f6842d201e3e8b6bc0499",
           "value": 5.717712572285286
         },
         "CLP": {
-          "sourceId": "s216",
+          "sourceId": "raf20341bbb1ffb736a15ddd52c0912301678f67f522fd349ec90c1716903e47d",
           "value": 1026.7692307692307
         },
         "COP": {
-          "sourceId": "s217",
+          "sourceId": "r0727b14f2973e059871bef1b165a955ce1183046443d1ad6582453c116945eb9",
           "value": 3512.6315789473683
         },
         "MXN": {
-          "sourceId": "s215",
+          "sourceId": "r7bd8a734d718339e84e816f2ee0ee5074816ec662c00f0fb1b3fba0e9acf016a",
           "value": 20.017996400719852
         },
         "PEN": {
-          "sourceId": "s218",
+          "sourceId": "r1367c8ecdf1c61e0d9fc6098ee46f4aec2fcee96438ff0d23470135d2042b6ca",
           "value": 3.49975
         },
         "CNY": {
@@ -168570,20 +168562,42 @@
       },
       "2027-01-01": {
         "GTQ": {
-          "sourceId": "s38",
+          "sourceId": "ree52775cc6f5b98a10906e415321de864bc60ef441fe2cd4c4d842116c7fa04a",
           "value": 7.66349299
         },
         "PYG": {
-          "sourceId": "s38",
+          "sourceId": "ree52775cc6f5b98a10906e415321de864bc60ef441fe2cd4c4d842116c7fa04a",
           "value": 6187.84969574
         },
         "CNY": {
-          "sourceId": "s36",
+          "sourceId": "r99feaf144b6683ab59de6697e088f8e7c82b51723d2a3384fcda6a0246b652c5",
           "value": 6.6763
         },
         "UYU": {
-          "sourceId": "s38",
+          "sourceId": "ree52775cc6f5b98a10906e415321de864bc60ef441fe2cd4c4d842116c7fa04a",
           "value": 41.47726269
+        },
+        "USD": {
+          "sourceId": "r99feaf144b6683ab59de6697e088f8e7c82b51723d2a3384fcda6a0246b652c5",
+          "value": 1
+        }
+      },
+      "2027-01-02": {
+        "GTQ": {
+          "sourceId": "s38",
+          "value": 7.66386532
+        },
+        "PYG": {
+          "sourceId": "s38",
+          "value": 6176.2052364
+        },
+        "CNY": {
+          "sourceId": "s36",
+          "value": 6.6795
+        },
+        "UYU": {
+          "sourceId": "s38",
+          "value": 41.39225944
         },
         "USD": {
           "sourceId": "s36",
@@ -172320,7 +172334,7 @@
         }
       ],
       "copTrm": {
-        "capturedAt": "2027-01-01T06:59:59.687Z",
+        "capturedAt": "2027-01-02T06:26:52.786Z",
         "rawSha256": "6bbf389f73b65591f11bdd39de0bf7cf68c4253b3624e4230bd433ee18a7ac4a",
         "observations": [
           {
@@ -172518,11 +172532,11 @@
     }
   },
   "coverage": {
-    "dailyFrom": "2025-11-28",
-    "dailyTo": "2027-01-01",
+    "dailyFrom": "2025-11-29",
+    "dailyTo": "2027-01-02",
     "monthlyFrom": "2010-01-01",
     "monthlyTo": "2027-12-01",
     "limitedDailyHistory": true,
-    "dataVersion": "671c2c56ae5e8acebebbcefe2fe0a934b705db13e7094cb7f84a7cefa002ead6"
+    "dataVersion": "47b1822446b385eafebee0bd73bf2687e104dd50e386d2c238cc795d1badad1d"
   }
 }
